@@ -30,9 +30,11 @@ class Pedido(models.Model):
     subtotal=models.DecimalField(max_digits=12,decimal_places=2,default=0)
     total=models.DecimalField(max_digits=12,decimal_places=2,default=0)
     observacoes=models.TextField(blank=True)
+    motivo_cancelamento=models.TextField(blank=True,default="")
     criado_em=models.DateTimeField(auto_now_add=True)
     concluido_em=models.DateTimeField(null=True,blank=True)
     cancelado_em=models.DateTimeField(null=True,blank=True)
+    cancelado_por=models.ForeignKey(settings.AUTH_USER_MODEL,null=True,blank=True,on_delete=models.SET_NULL,related_name="pedidos_cancelados")
     guia_whatsapp_em=models.DateTimeField(null=True,blank=True)
 
     class Meta: ordering=["-criado_em"]
@@ -42,7 +44,7 @@ class Pedido(models.Model):
 
     @property
     def total_pago(self):
-        total = self.pagamentos.aggregate(total=Sum("valor"))["total"] or Decimal("0")
+        total = self.pagamentos.filter(estornado_em__isnull=True).aggregate(total=Sum("valor"))["total"] or Decimal("0")
         return Decimal(total)
 
     @property
@@ -123,6 +125,7 @@ class Pagamento(models.Model):
     valor=models.DecimalField(max_digits=12,decimal_places=2)
     referencia=models.CharField(max_length=120,blank=True)
     criado_em=models.DateTimeField(auto_now_add=True)
+    estornado_em=models.DateTimeField(null=True,blank=True)
 
     class Meta:
         ordering=["-criado_em"]

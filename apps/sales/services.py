@@ -3,6 +3,7 @@ from django.db import transaction
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 from apps.catalog.models import Produto, Kit
+from apps.core.models import RegistroAuditoria
 from apps.inventory.models import MovimentacaoEstoque
 from apps.inventory.services import baixar_estoque, devolver_ao_lote
 from .models import Pedido, ItemPedido, Pagamento, AlocacaoLote
@@ -147,24 +148,55 @@ def registrar_pagamento(pedido, forma_pagamento, valor, referencia="", usuario=N
 
 
 @transaction.atomic
-def cancelar_pedido(pedido, usuario, justificativa):
+def cancelar_pedido(pedido, usuario, motivo):
     pedido = Pedido.objects.select_for_update().get(pk=pedido.pk)
-    if pedido.status != "concluido":
-        raise ValidationError("Apenas vendas concluídas podem ser canceladas.")
-    itens = list(pedido.itens.select_related("produto", "kit").prefetch_related("alocacoes_lote__lote"))
-    if any(not item.alocacoes_lote.exists() for item in itens):
-        raise ValidationError("Esta venda não possui rastreabilidade dos lotes (venda anterior à implantação). Não é possível devolver automaticamente; faça um ajuste de estoque auditado.")
-    ids_produtos = {a.lote.produto_id for item in itens for a in item.alocacoes_lote.select_related("lote")}
-    list(Produto.objects.select_for_update().filter(pk__in=ids_produtos).order_by("pk"))
-    for item in itens:
-        for alocacao in item.alocacoes_lote.select_related("lote", "lote__produto"):
-            devolver_ao_lote(alocacao.lote.produto, alocacao.lote, alocacao.quantidade,
-                usuario=usuario, referencia=str(pedido.numero),
-                observacao=f"Cancelamento da venda {pedido.numero}: {justificativa}")
-    pedido.cancelado_em = timezone.now()
-    pedido.observacoes = (pedido.observacoes + chr(10) + "Cancelamento: " + justificativa).strip()
-    pedido.save(update_fields=["cancelado_em", "observacoes"])
-    alterar_status_pedido(pedido, "cancelado", usuario, justificativa)
+    motivo = (motivo or "").strip()
+    if not motivo:
+        raise ValidationError("Informe o motivo do cancelamento.")
+    if pedido.status == "cancelado":
+        raise ValidationError("Este pedido já está cancelado.")
+
+    if pedido.status == "concluido":
+        itens = list(pedido.itens.select_related("produto", "kit").prefetch_related(
+            "alocacoes_lote__lote__produto"
+        ))
+        if any(not item.alocacoes_lote.all() for item in itens):
+            raise ValidationError("Esta venda não possui rastreabilidade dos lotes. Não é possível estornar o estoque automaticamente.")
+        ids_produtos = {
+            alocacao.lote.produto_id
+            for item in itens
+            for alocacao in item.alocacoes_lote.all()
+        }
+        list(Produto.objects.select_for_update().filter(pk__in=ids_produtos).order_by("pk"))
+        observacao_estoque = f"Estorno do pedido #{str(pedido.numero)[:8]}"
+        for item in itens:
+            for alocacao in item.alocacoes_lote.all():
+                devolver_ao_lote(
+                    alocacao.lote.produto,
+                    alocacao.lote,
+                    alocacao.quantidade,
+                    usuario=usuario,
+                    referencia=str(pedido.numero),
+                    observacao=observacao_estoque,
+                )
+
+    from apps.deliveries.models import Entrega
+    Entrega.objects.select_for_update().filter(pedido=pedido).exclude(status="entregue").update(status="cancelada")
+    agora = timezone.now()
+    pedido.cancelado_em = agora
+    pedido.cancelado_por = usuario if usuario and getattr(usuario, "is_authenticated", True) else None
+    pedido.motivo_cancelamento = motivo
+    pedido.observacoes = (pedido.observacoes + chr(10) + "Cancelamento: " + motivo).strip()
+    pedido.save(update_fields=["cancelado_em", "cancelado_por", "motivo_cancelamento", "observacoes"])
+    pedido.pagamentos.filter(estornado_em__isnull=True).update(estornado_em=agora)
+    alterar_status_pedido(pedido, "cancelado", usuario, motivo)
+    RegistroAuditoria.objects.create(
+        usuario=usuario if usuario and getattr(usuario, "is_authenticated", True) else None,
+        acao="Pedido cancelado",
+        entidade="Pedido",
+        entidade_id=str(pedido.pk),
+        detalhes=f"Pedido #{str(pedido.numero)[:8]} cancelado. Motivo: {motivo}",
+    )
     return pedido
 
 

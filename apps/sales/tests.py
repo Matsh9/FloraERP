@@ -1,18 +1,24 @@
 from decimal import Decimal
+from datetime import time, timedelta
 from urllib.parse import parse_qs, urlparse
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.catalog.models import Categoria, FichaBotanica, ItemKit, Kit, Produto
 from apps.core.models import RegistroAuditoria
 from apps.core.utils import normalizar_telefone
 from apps.customers.models import Cliente
 from .models import HistoricoStatusPedido, ItemPedido, Pedido, Pagamento
-from apps.inventory.models import Lote
-from .services import alterar_status_pedido, concluir_pedido, registrar_status_inicial
+from apps.deliveries.models import Entrega
+from apps.inventory.models import Lote, MovimentacaoEstoque
+from apps.inventory.services import devolver_ao_lote
+from .services import alterar_status_pedido, cancelar_pedido, concluir_pedido, registrar_status_inicial
 
 
 class NormalizarTelefoneTests(TestCase):
@@ -244,3 +250,159 @@ class PedidoStatusHistoryTests(TestCase):
         self.assertContains(response, "Histórico de status")
         self.assertContains(response, "Aberto → Concluído")
         self.assertContains(response, self.user.username)
+
+
+class PedidoCancellationTests(TestCase):
+    def setUp(self):
+        self.User = get_user_model()
+        self.admin = self.User.objects.create_superuser("cancel-admin", "admin@example.com", "senha123")
+        self.user = self.User.objects.create_user("cancel-user", password="senha123")
+        self.grupo_admin = Group.objects.create(name="Administrador")
+        self.categoria = Categoria.objects.create(nome="Flores", slug="cancelamento")
+
+    def produto_com_lotes(self, nome, sku, estoque, saldos):
+        produto = Produto.objects.create(
+            nome=nome,
+            sku=sku,
+            categoria=self.categoria,
+            preco_venda=Decimal("10.00"),
+            estoque=estoque,
+            ativo=True,
+        )
+        lotes = []
+        for indice, saldo in enumerate(saldos, start=1):
+            lotes.append(Lote.objects.create(
+                produto=produto,
+                codigo=f"{sku}-{indice}",
+                quantidade_inicial=saldo,
+                quantidade_disponivel=saldo,
+                data_entrada=timezone.localdate(),
+                custo_unitario=Decimal("2.00"),
+                legado=True,
+            ))
+        return produto, lotes
+
+    def criar_venda(self, linhas, usuario=None):
+        pedido = Pedido.objects.create(atendente=usuario or self.admin)
+        concluir_pedido(pedido, linhas, "pix", Decimal("0"), usuario or self.admin)
+        pedido.refresh_from_db()
+        return pedido
+
+    def test_refund_restores_product_each_lot_payment_and_audit(self):
+        produto, lotes = self.produto_com_lotes("Rosa", "EST-ROSA", 10, [4, 6])
+        pedido = self.criar_venda([{"produto_id": produto.pk, "quantidade": 5}])
+        cancelar_pedido(pedido, self.admin, "Cliente desistiu")
+
+        produto.refresh_from_db()
+        for lote in lotes:
+            lote.refresh_from_db()
+        pedido.refresh_from_db()
+        pagamento = pedido.pagamentos.get()
+        self.assertEqual(produto.estoque, Decimal("10"))
+        self.assertEqual([lote.quantidade_disponivel for lote in lotes], [Decimal("4"), Decimal("6")])
+        self.assertIsNotNone(pagamento.estornado_em)
+        self.assertEqual(pedido.total_pago, Decimal("0"))
+        self.assertEqual(pedido.motivo_cancelamento, "Cliente desistiu")
+        self.assertEqual(pedido.cancelado_por, self.admin)
+        movimentos = MovimentacaoEstoque.objects.filter(tipo="estorno", referencia=str(pedido.numero))
+        self.assertEqual(movimentos.count(), 2)
+        self.assertEqual(set(movimentos.values_list("observacao", flat=True)), {f"Estorno do pedido #{str(pedido.numero)[:8]}"})
+        auditoria = RegistroAuditoria.objects.get(entidade="Pedido", entidade_id=str(pedido.pk), acao="Pedido cancelado")
+        self.assertEqual(auditoria.usuario, self.admin)
+        self.assertIn("Cliente desistiu", auditoria.detalhes)
+
+    def test_refund_restores_kit_components(self):
+        produto_a, lotes_a = self.produto_com_lotes("Samambaia", "EST-SAM", 10, [10])
+        produto_b, lotes_b = self.produto_com_lotes("Jiboia", "EST-JIB", 12, [12])
+        kit = Kit.objects.create(nome="Kit verde", preco_venda=Decimal("25.00"))
+        ItemKit.objects.create(kit=kit, produto=produto_a, quantidade=Decimal("2"))
+        ItemKit.objects.create(kit=kit, produto=produto_b, quantidade=Decimal("3"))
+        pedido = self.criar_venda([{"kit_id": kit.pk, "quantidade": 2}])
+
+        cancelar_pedido(pedido, self.admin, "Estorno de kit")
+
+        produto_a.refresh_from_db()
+        produto_b.refresh_from_db()
+        lotes_a[0].refresh_from_db()
+        lotes_b[0].refresh_from_db()
+        self.assertEqual((produto_a.estoque, produto_b.estoque), (Decimal("10"), Decimal("12")))
+        self.assertEqual((lotes_a[0].quantidade_disponivel, lotes_b[0].quantidade_disponivel), (Decimal("10"), Decimal("12")))
+
+    def test_second_cancellation_and_empty_reason_are_rejected(self):
+        produto, _ = self.produto_com_lotes("Orquídea", "EST-ORQ", 5, [5])
+        pedido = self.criar_venda([{"produto_id": produto.pk, "quantidade": 1}])
+        with self.assertRaises(ValidationError):
+            cancelar_pedido(pedido, self.admin, " ")
+        cancelar_pedido(pedido, self.admin, "Motivo válido")
+        produto.refresh_from_db()
+        estoque_apos_estorno = produto.estoque
+        with self.assertRaises(ValidationError):
+            cancelar_pedido(pedido, self.admin, "Segundo cancelamento")
+        produto.refresh_from_db()
+        self.assertEqual(produto.estoque, estoque_apos_estorno)
+
+    def test_common_and_anonymous_users_cannot_cancel(self):
+        pedido = Pedido.objects.create(status="concluido")
+        response = self.client.post(reverse("venda_cancelar", args=[pedido.pk]), {"motivo": "teste"})
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("login", response.url)
+
+        self.client.force_login(self.user)
+        response = self.client.post(reverse("venda_cancelar", args=[pedido.pk]), {"motivo": "teste"})
+        self.assertRedirects(response, reverse("venda_detalhe", args=[pedido.pk]), fetch_redirect_response=False)
+        pedido.refresh_from_db()
+        self.assertEqual(pedido.status, "concluido")
+        self.assertFalse(RegistroAuditoria.objects.filter(entidade_id=str(pedido.pk), acao="Pedido cancelado").exists())
+
+    def test_administrator_group_can_cancel_open_order_and_delivery(self):
+        cliente = Cliente.objects.create(nome="Cliente entrega")
+        pedido = Pedido.objects.create(cliente=cliente, status="aberto")
+        entrega = Entrega.objects.create(
+            pedido=pedido,
+            cliente=cliente,
+            telefone="5511999999999",
+            endereco="Rua das Flores",
+            data_entrega=timezone.localdate() + timedelta(days=1),
+            horario_entrega=time(10, 0),
+            status="em_rota",
+        )
+        self.user.groups.add(self.grupo_admin)
+        self.client.force_login(self.user)
+        response = self.client.post(reverse("venda_cancelar", args=[pedido.pk]), {"motivo": "Pedido aberto cancelado"})
+        self.assertRedirects(response, reverse("venda_detalhe", args=[pedido.pk]), fetch_redirect_response=False)
+        pedido.refresh_from_db()
+        entrega.refresh_from_db()
+        self.assertEqual(pedido.status, "cancelado")
+        self.assertEqual(entrega.status, "cancelada")
+        self.assertEqual(MovimentacaoEstoque.objects.filter(referencia=str(pedido.numero)).count(), 0)
+
+    def test_failure_during_refund_rolls_back_all_changes(self):
+        produto, lotes = self.produto_com_lotes("Lírio", "EST-LIR", 10, [4, 6])
+        pedido = self.criar_venda([{"produto_id": produto.pk, "quantidade": 5}])
+        produto.refresh_from_db()
+        for lote in lotes:
+            lote.refresh_from_db()
+        saldos_antes = [lote.quantidade_disponivel for lote in lotes]
+        original_devolver = devolver_ao_lote
+        chamadas = 0
+
+        def falhar_na_segunda_devolucao(*args, **kwargs):
+            nonlocal chamadas
+            chamadas += 1
+            if chamadas == 2:
+                raise ValidationError("Falha simulada no estorno.")
+            return original_devolver(*args, **kwargs)
+
+        with patch("apps.sales.services.devolver_ao_lote", side_effect=falhar_na_segunda_devolucao):
+            with self.assertRaises(ValidationError):
+                cancelar_pedido(pedido, self.admin, "Falha transacional")
+
+        produto.refresh_from_db()
+        pedido.refresh_from_db()
+        for lote in lotes:
+            lote.refresh_from_db()
+        self.assertEqual(produto.estoque, Decimal("5"))
+        self.assertEqual([lote.quantidade_disponivel for lote in lotes], saldos_antes)
+        self.assertEqual(pedido.status, "concluido")
+        self.assertFalse(pedido.pagamentos.filter(estornado_em__isnull=False).exists())
+        self.assertFalse(RegistroAuditoria.objects.filter(entidade_id=str(pedido.pk), acao="Pedido cancelado").exists())

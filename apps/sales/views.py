@@ -140,13 +140,16 @@ def pagamento(request,pk):
  return redirect("venda_detalhe",pk=pk)
 
 @login_required
+@require_POST
 def cancelar(request,pk):
  p=get_object_or_404(Pedido,pk=pk)
- if request.method=="POST":
-  if not (request.user.is_superuser or request.user.groups.filter(name="Administrador").exists()):
-   messages.error(request,"Somente administradores podem cancelar vendas."); return redirect("venda_detalhe",pk=pk)
-  try: cancelar_pedido(p,request.user,request.POST.get("justificativa","").strip() or "Cancelamento administrativo"); messages.success(request,"Venda cancelada e estornada.")
-  except ValidationError as e: messages.error(request,str(e))
+ if not (request.user.is_superuser or request.user.groups.filter(name="Administrador").exists()):
+  messages.error(request,"Somente administradores podem cancelar pedidos."); return redirect("venda_detalhe",pk=pk)
+ try:
+  cancelar_pedido(p,request.user,request.POST.get("motivo",""))
+  messages.success(request,"Pedido cancelado.")
+ except ValidationError as e:
+  messages.error(request,str(e))
  return redirect("venda_detalhe",pk=pk)
 @login_required
 def pedido_personalizado(request):
