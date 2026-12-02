@@ -14,7 +14,7 @@ def _decimal(value):
         raise ValidationError("Quantidade inválida.")
     if not value.is_finite() or value <= 0:
         raise ValidationError("A quantidade deve ser maior que zero.")
-    if value.as_tuple().exponent < -2:
+    if value.normalize().as_tuple().exponent < -2:
         raise ValidationError("A quantidade deve ter no máximo duas casas decimais.")
     return value
 

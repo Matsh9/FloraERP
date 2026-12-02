@@ -49,6 +49,7 @@ class PagamentoManagementTests(TestCase):
             ],
         )
 
+        pedido.refresh_from_db()
         self.assertEqual(pedido.forma_pagamento, "misto")
         self.assertEqual(pedido.total_pago, Decimal("100.00"))
         self.assertEqual(pedido.pagamentos.count(), 2)

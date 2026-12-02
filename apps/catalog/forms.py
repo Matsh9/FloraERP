@@ -20,7 +20,7 @@ class ProdutoForm(forms.ModelForm):
     estoque = forms.DecimalField(
         label="Estoque", min_value=0, max_digits=10, decimal_places=2,
         widget=forms.NumberInput(attrs={"step": "0.01", "min": "0", "placeholder": "0"}),
-        disabled=True,
+        disabled=True, required=False, initial=0,
     )
     estoque_minimo = forms.DecimalField(
         label="Estoque mínimo", min_value=0, max_digits=10, decimal_places=2,
