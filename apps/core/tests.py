@@ -1,13 +1,17 @@
 from decimal import Decimal
+from datetime import datetime,time
 from django.test import TestCase,Client as TestClient
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
+from django.db import connection
 from django.urls import reverse
+from django.test.utils import CaptureQueriesContext
 from apps.catalog.forms import ProdutoForm
 from apps.catalog.models import Categoria,Produto,Kit,ItemKit
 from apps.customers.models import Cliente
 from apps.inventory.forms import PerdaForm
-from apps.sales.models import Pedido
+from apps.sales.models import ItemPedido,Pedido
 from apps.sales.services import concluir_pedido,cancelar_pedido
 from apps.inventory.models import PerdaEstoque,MovimentacaoEstoque,Lote
 from apps.deliveries.models import Entrega
@@ -113,3 +117,60 @@ class FloraTests(TestCase):
  def test_cpf_validation(self):
   c=Cliente(nome="CPF",telefone="11999",cpf="111.111.111-11")
   with self.assertRaises(ValidationError): c.full_clean()
+
+ def test_dashboard_indicators_cover_today_month_inventory_deliveries_and_statuses(self):
+  hoje=timezone.localdate()
+  inicio_mes=hoje.replace(day=1)
+  dia_anterior_mes=inicio_mes-timedelta(days=1)
+  venda_hoje=Pedido.objects.create(status="concluido",total=Decimal("100"),concluido_em=timezone.make_aware(datetime.combine(hoje,time(12))))
+  venda_mes_anterior=Pedido.objects.create(status="concluido",total=Decimal("200"),concluido_em=timezone.make_aware(datetime.combine(dia_anterior_mes,time(12))))
+  cancelado=Pedido.objects.create(status="cancelado",total=Decimal("500"),concluido_em=timezone.make_aware(datetime.combine(hoje,time(13))))
+  Pedido.objects.create(status="aberto")
+  for pedido,nome,quantidade,total in (
+   (venda_hoje,"Samambaia",Decimal("2"),Decimal("100")),
+   (venda_mes_anterior,"Rosa antiga",Decimal("8"),Decimal("200")),
+   (cancelado,"Venda cancelada",Decimal("10"),Decimal("500")),
+  ):
+   ItemPedido.objects.create(pedido=pedido,produto=self.p,nome_item=nome,quantidade=quantidade,preco_unitario=total/quantidade,total=total)
+  self.p.estoque=Decimal("2")
+  self.p.save(update_fields=["estoque"])
+  lote=Lote.objects.get(produto=self.p)
+  lote.data_validade=hoje+timedelta(days=30)
+  lote.save(update_fields=["data_validade"])
+  Entrega.objects.create(pedido=venda_hoje,cliente=self.c,telefone="5511999999999",endereco="Rua A",data_entrega=hoje,horario_entrega=time(12),status="pendente")
+  Entrega.objects.create(pedido=venda_mes_anterior,cliente=self.c,telefone="5511999999999",endereco="Rua B",data_entrega=hoje,horario_entrega=time(12),status="em_rota")
+
+  response=self.client.get(reverse("dashboard"))
+  self.assertEqual(response.context["vendas_hoje"],Decimal("100"))
+  self.assertEqual(response.context["pedidos_hoje"],1)
+  self.assertEqual(response.context["vendas_mes"],Decimal("100"))
+  self.assertEqual(response.context["ticket_medio_mes"],Decimal("100"))
+  self.assertEqual(response.context["produtos_abaixo_minimo"],1)
+  self.assertEqual(response.context["lotes_alerta"],1)
+  self.assertEqual(response.context["entregas_pendentes"],1)
+  self.assertEqual(response.context["entregas_em_rota"],1)
+  status={item["status"]:item["total"] for item in response.context["pedidos_por_status"]}
+  self.assertEqual(status,{"aberto":1,"concluido":2,"cancelado":1})
+  self.assertEqual(response.context["top_produtos"][0]["nome_item"],"Samambaia")
+
+ def test_dashboard_hides_sales_values_from_common_users_but_administrator_group_sees_them(self):
+  Pedido.objects.create(status="concluido",total=Decimal("75"),concluido_em=timezone.now())
+  comum=get_user_model().objects.create_user(username="comum",password="senha123")
+  self.client.force_login(comum)
+  response=self.client.get(reverse("dashboard"))
+  self.assertFalse(response.context["is_admin"])
+  self.assertNotContains(response,"Vendas de hoje")
+  self.assertNotContains(response,"Top 5 produtos do mês")
+  self.assertContains(response,"Pedidos por status")
+
+  grupo=Group.objects.create(name="Administrador")
+  comum.groups.add(grupo)
+  response=self.client.get(reverse("dashboard"))
+  self.assertTrue(response.context["is_admin"])
+  self.assertContains(response,"Vendas de hoje")
+
+ def test_dashboard_uses_at_most_twelve_queries(self):
+  with CaptureQueriesContext(connection) as queries:
+   response=self.client.get(reverse("dashboard"))
+  self.assertEqual(response.status_code,200)
+  self.assertLessEqual(len(queries),12, f"Dashboard used {len(queries)} queries.")

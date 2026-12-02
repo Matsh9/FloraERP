@@ -2,7 +2,7 @@ import csv
 from datetime import date, datetime
 from decimal import Decimal
 
-from django.db.models import Count, F, Sum
+from django.db.models import Count, F, Q, Sum
 from django.utils import timezone
 
 from apps.catalog.models import Produto
@@ -30,15 +30,58 @@ def get_report_period(params, today=None):
     return inicio, fim
 
 
-def get_report_data(inicio, fim):
-    vendas = Pedido.objects.filter(
+def get_sales_summary(inicio, fim):
+    resumo = Pedido.objects.filter(
         status="concluido",
         concluido_em__date__range=(inicio, fim),
+    ).aggregate(total=Sum("total"), pedidos=Count("pk"))
+    total = resumo["total"] or Decimal("0")
+    quantidade_pedidos = resumo["pedidos"]
+    return {
+        "total": total,
+        "pedidos": quantidade_pedidos,
+        "ticket_medio": total / quantidade_pedidos if quantidade_pedidos else Decimal("0"),
+    }
+
+
+def get_dashboard_sales_summary(hoje, inicio_mes):
+    resumo = Pedido.objects.filter(
+        status="concluido",
+        concluido_em__date__range=(inicio_mes, hoje),
+    ).aggregate(
+        total_mes=Sum("total"),
+        pedidos_mes=Count("pk"),
+        total_hoje=Sum("total", filter=Q(concluido_em__date=hoje)),
+        pedidos_hoje=Count("pk", filter=Q(concluido_em__date=hoje)),
     )
-    resumo_vendas = vendas.aggregate(total=Sum("total"), pedidos=Count("pk"))
-    total_vendido = resumo_vendas["total"] or Decimal("0")
+    total_mes = resumo["total_mes"] or Decimal("0")
+    pedidos_mes = resumo["pedidos_mes"]
+    return {
+        "total_hoje": resumo["total_hoje"] or Decimal("0"),
+        "pedidos_hoje": resumo["pedidos_hoje"],
+        "total_mes": total_mes,
+        "ticket_medio_mes": total_mes / pedidos_mes if pedidos_mes else Decimal("0"),
+    }
+
+
+def get_product_sales_ranking(inicio, fim, limit=10, order_by="quantidade"):
+    order_field = {"quantidade": "quantidade", "valor": "valor"}.get(order_by)
+    if order_field is None:
+        raise ValueError("Ordenação de produtos inválida.")
+    return ItemPedido.objects.filter(
+        pedido__status="concluido",
+        pedido__concluido_em__date__range=(inicio, fim),
+    ).values("nome_item").annotate(
+        quantidade=Sum("quantidade"),
+        valor=Sum("total"),
+    ).order_by(f"-{order_field}", "nome_item")[:limit]
+
+
+def get_report_data(inicio, fim):
+    resumo_vendas = get_sales_summary(inicio, fim)
+    total_vendido = resumo_vendas["total"]
     quantidade_pedidos = resumo_vendas["pedidos"]
-    ticket_medio = total_vendido / quantidade_pedidos if quantidade_pedidos else Decimal("0")
+    ticket_medio = resumo_vendas["ticket_medio"]
 
     pagamentos = Pagamento.objects.filter(
         pedido__status="concluido",
@@ -51,15 +94,8 @@ def get_report_data(inicio, fim):
         for linha in pagamentos
     ]
 
-    itens_vendidos = ItemPedido.objects.filter(
-        pedido__status="concluido",
-        pedido__concluido_em__date__range=(inicio, fim),
-    ).values("nome_item").annotate(
-        quantidade=Sum("quantidade"),
-        valor=Sum("total"),
-    )
-    produtos_quantidade = itens_vendidos.order_by("-quantidade", "nome_item")[:10]
-    produtos_valor = itens_vendidos.order_by("-valor", "nome_item")[:10]
+    produtos_quantidade = get_product_sales_ranking(inicio, fim, order_by="quantidade")
+    produtos_valor = get_product_sales_ranking(inicio, fim, order_by="valor")
 
     estoque_baixo = Produto.objects.filter(
         ativo=True,

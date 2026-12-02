@@ -1,57 +1,69 @@
 from datetime import timedelta
-from decimal import Decimal
 
 from django.contrib.auth.decorators import login_required
-from django.db.models import Sum, F, Q
+from django.db.models import Count, F, Q
 from django.shortcuts import render
 from django.utils import timezone
 
 from apps.catalog.models import Produto
-from apps.sales.models import Pedido, ItemPedido
+from apps.sales.models import Pedido
 from apps.deliveries.models import Entrega
-from apps.inventory.models import PerdaEstoque, Lote
+from apps.inventory.models import Lote
 from apps.suppliers.models import Fornecedor
+from apps.reports.services import get_dashboard_sales_summary, get_product_sales_ranking
 
 
 @login_required
 def dashboard(request):
     hoje = timezone.localdate()
-    vendas = Pedido.objects.filter(status="concluido", concluido_em__date=hoje)
-    faturamento = vendas.aggregate(v=Sum("total"))["v"] or Decimal("0")
-    total_vendas = vendas.count()
-    top = ItemPedido.objects.filter(pedido__status="concluido").values("nome_item").annotate(qtd=Sum("quantidade")).order_by("-qtd")[:5]
-    ultimas = Pedido.objects.select_related("cliente", "atendente").all()[:8]
-    baixo = Produto.objects.filter(ativo=True, estoque__lte=F("estoque_minimo")).count()
-    validade = Lote.objects.filter(
+    inicio_mes = hoje.replace(day=1)
+    is_admin = request.user.is_superuser or request.user.groups.filter(name="Administrador").exists()
+    status_counts = dict(Pedido.objects.values("status").annotate(total=Count("pk")).values_list("status", "total"))
+    pedidos_por_status = [
+        {"status": status, "nome": nome, "total": status_counts.get(status, 0)}
+        for status, nome in Pedido.STATUS
+    ]
+    entregas_counts = dict(
+        Entrega.objects.filter(status__in=["pendente", "em_rota"])
+        .values("status").annotate(total=Count("pk")).values_list("status", "total")
+    )
+    produtos = Produto.objects.filter(ativo=True).aggregate(
+        ativos=Count("pk"),
+        abaixo_minimo=Count("pk", filter=Q(estoque__lte=F("estoque_minimo"))),
+        sem_estoque=Count("pk", filter=Q(estoque=0)),
+    )
+    lotes_alerta = Lote.objects.filter(
         quantidade_disponivel__gt=0,
         data_validade__isnull=False,
         data_validade__lte=hoje + timedelta(days=30),
     ).count()
-    zero = Produto.objects.filter(ativo=True, estoque=0).count()
-    pendentes = Pedido.objects.filter(status="aberto").count()
-    entregas = Entrega.objects.filter(data_entrega=hoje).exclude(status__in=["entregue", "cancelada"]).count()
-    perdas = PerdaEstoque.objects.filter(criado_em__date=hoje).count()
-    dias = [hoje - timedelta(days=i) for i in reversed(range(7))]
-    vendas_dias = [{
-        "dia": d.strftime("%d/%m"),
-        "total": float(Pedido.objects.filter(status="concluido", concluido_em__date=d).aggregate(v=Sum("total"))["v"] or 0),
-    } for d in dias]
-
-    return render(request, "dashboard/index.html", {
-        "faturamento": faturamento,
-        "total_vendas": total_vendas,
-        "ticket": faturamento / total_vendas if total_vendas else Decimal("0"),
-        "produtos": Produto.objects.filter(ativo=True).count(),
-        "baixo": baixo,
-        "validade": validade,
-        "zero": zero,
-        "pendentes": pendentes,
-        "entregas": entregas,
-        "perdas": perdas,
-        "top": top,
-        "ultimas": ultimas,
-        "vendas_dias": vendas_dias,
-    })
+    context = {
+        "is_admin": is_admin,
+        "pedidos_por_status": pedidos_por_status,
+        "entregas_pendentes": entregas_counts.get("pendente", 0),
+        "entregas_em_rota": entregas_counts.get("em_rota", 0),
+        "produtos_ativos": produtos["ativos"],
+        "produtos_abaixo_minimo": produtos["abaixo_minimo"],
+        "produtos_sem_estoque": produtos["sem_estoque"],
+        "lotes_alerta": lotes_alerta,
+        "top_produtos": [],
+        "ultimas": [],
+    }
+    if is_admin:
+        vendas = get_dashboard_sales_summary(hoje, inicio_mes)
+        top_produtos = list(get_product_sales_ranking(inicio_mes, hoje, limit=5))
+        maior_quantidade = top_produtos[0]["quantidade"] if top_produtos else 0
+        for produto in top_produtos:
+            produto["percentual"] = float(produto["quantidade"] / maior_quantidade * 100) if maior_quantidade else 0
+        context.update({
+            "vendas_hoje": vendas["total_hoje"],
+            "pedidos_hoje": vendas["pedidos_hoje"],
+            "vendas_mes": vendas["total_mes"],
+            "ticket_medio_mes": vendas["ticket_medio_mes"],
+            "top_produtos": top_produtos,
+            "ultimas": Pedido.objects.select_related("cliente", "atendente").all()[:8],
+        })
+    return render(request, "dashboard/index.html", context)
 
 
 @login_required
