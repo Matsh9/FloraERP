@@ -2,6 +2,7 @@ from decimal import Decimal
 from urllib.parse import parse_qs, urlparse
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
 
@@ -9,9 +10,9 @@ from apps.catalog.models import Categoria, FichaBotanica, ItemKit, Kit, Produto
 from apps.core.models import RegistroAuditoria
 from apps.core.utils import normalizar_telefone
 from apps.customers.models import Cliente
-from .models import ItemPedido, Pedido, Pagamento
+from .models import HistoricoStatusPedido, ItemPedido, Pedido, Pagamento
 from apps.inventory.models import Lote
-from .services import concluir_pedido
+from .services import alterar_status_pedido, concluir_pedido, registrar_status_inicial
 
 
 class NormalizarTelefoneTests(TestCase):
@@ -197,3 +198,49 @@ class PagamentoManagementTests(TestCase):
         self.assertEqual(pedido.forma_pagamento, "misto")
         self.assertEqual(pedido.total_pago, Decimal("100.00"))
         self.assertEqual(pedido.pagamentos.count(), 2)
+        historico = pedido.historicos_status.get()
+        self.assertEqual((historico.status_anterior, historico.status_novo), ("aberto", "concluido"))
+
+
+class PedidoStatusHistoryTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="status-user", password="senha123")
+        self.pedido = Pedido.objects.create(atendente=self.user)
+
+    def test_initial_status_is_recorded(self):
+        registrar_status_inicial(self.pedido, self.user)
+        historico = self.pedido.historicos_status.get()
+        self.assertEqual(historico.status_anterior, "")
+        self.assertEqual(historico.status_novo, "aberto")
+        self.assertEqual(historico.usuario, self.user)
+
+    def test_valid_transition_records_history_and_updates_order(self):
+        alterar_status_pedido(self.pedido, "concluido", self.user, "Venda concluída.")
+        self.pedido.refresh_from_db()
+        historico = self.pedido.historicos_status.get()
+        self.assertEqual(self.pedido.status, "concluido")
+        self.assertEqual(historico.status_anterior, "aberto")
+        self.assertEqual(historico.status_novo, "concluido")
+        self.assertEqual(historico.observacao, "Venda concluída.")
+
+    def test_invalid_transition_does_not_update_or_record(self):
+        with self.assertRaises(ValidationError):
+            alterar_status_pedido(self.pedido, "invalido", self.user)
+        self.pedido.refresh_from_db()
+        self.assertEqual(self.pedido.status, "aberto")
+        self.assertFalse(HistoricoStatusPedido.objects.filter(pedido=self.pedido).exists())
+
+    def test_order_list_filters_by_status(self):
+        concluido = Pedido.objects.create(status="concluido")
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("vendas_historico"), {"status": "concluido"})
+        self.assertContains(response, f"#{str(concluido.numero)[:8]}")
+        self.assertNotContains(response, f"#{str(self.pedido.numero)[:8]}")
+
+    def test_order_detail_displays_status_timeline(self):
+        alterar_status_pedido(self.pedido, "concluido", self.user)
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("venda_detalhe", args=[self.pedido.pk]))
+        self.assertContains(response, "Histórico de status")
+        self.assertContains(response, "Aberto → Concluído")
+        self.assertContains(response, self.user.username)

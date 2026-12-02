@@ -15,8 +15,8 @@ from apps.core.models import RegistroAuditoria
 from apps.core.utils import normalizar_telefone
 from apps.customers.models import Cliente
 from .forms import PedidoPersonalizadoForm
-from .models import Pedido,ItemPedido
-from .services import criar_pedido_personalizado,concluir_pedido,cancelar_pedido,registrar_pagamento
+from .models import Pedido,ItemPedido,HistoricoStatusPedido
+from .services import criar_pedido_personalizado,concluir_pedido,cancelar_pedido,registrar_pagamento,registrar_status_inicial
 @login_required
 def pdv(request):
  if request.method=="POST":
@@ -25,6 +25,7 @@ def pdv(request):
    if not isinstance(linhas,list) or len(linhas)>100: raise ValidationError("Carrinho inválido.")
    cliente_id=request.POST.get("cliente") or None
    pedido=Pedido.objects.create(atendente=request.user,cliente_id=cliente_id)
+   registrar_status_inicial(pedido,request.user)
    concluir_pedido(pedido,linhas,request.POST.get("forma_pagamento"),Decimal(request.POST.get("desconto","0")),request.user)
    messages.success(request,f"Venda {str(pedido.numero)[:8]} concluída."); return redirect("venda_detalhe",pk=pedido.pk)
   except (ValueError,InvalidOperation,ValidationError,Produto.DoesNotExist,Kit.DoesNotExist) as e:
@@ -47,7 +48,8 @@ def historico(request):
 @login_required
 def detalhe(request, pk):
     pedido = get_object_or_404(Pedido.objects.select_related("cliente", "atendente").prefetch_related(
-        "itens", "itens__alocacoes_lote__lote", "itens__alocacoes_lote__lote__produto", "pagamentos"
+        "itens", "itens__alocacoes_lote__lote", "itens__alocacoes_lote__lote__produto", "pagamentos",
+        "historicos_status__usuario",
     ), pk=pk)
     pode_cancelar = request.user.is_superuser or request.user.groups.filter(name="Administrador").exists()
     if pedido.status != "concluido":
@@ -60,6 +62,7 @@ def detalhe(request, pk):
         guia_indisponivel_motivo = ""
     return render(request, "sales/detalhe.html", {
         "pedido": pedido,
+        "historico_status": pedido.historicos_status.all(),
         "pode_cancelar": pode_cancelar,
         "guia_indisponivel_motivo": guia_indisponivel_motivo,
     })
@@ -163,6 +166,7 @@ def pedido_personalizado(request):
             pedido = form.save(commit=False)
             pedido.atendente = request.user
             pedido.save()
+            registrar_status_inicial(pedido,request.user)
             criar_pedido_personalizado(pedido, linhas, request.user)
             messages.success(request, f"Pedido personalizado #{str(pedido.numero)[:8]} cadastrado.")
             return redirect("venda_detalhe", pk=pedido.pk)

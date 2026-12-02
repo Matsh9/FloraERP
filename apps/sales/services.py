@@ -8,6 +8,52 @@ from apps.inventory.services import baixar_estoque, devolver_ao_lote
 from .models import Pedido, ItemPedido, Pagamento, AlocacaoLote
 
 
+TRANSICOES_STATUS_PEDIDO = {
+    "aberto": {"concluido", "cancelado"},
+    "concluido": {"cancelado"},
+    "cancelado": set(),
+}
+
+
+@transaction.atomic
+def alterar_status_pedido(pedido, novo_status, usuario, observacao=""):
+    from .models import HistoricoStatusPedido
+
+    pedido_atual = Pedido.objects.select_for_update().get(pk=pedido.pk)
+    if novo_status not in dict(Pedido.STATUS):
+        raise ValidationError("Status de pedido inválido.")
+    if novo_status not in TRANSICOES_STATUS_PEDIDO.get(pedido_atual.status, set()):
+        raise ValidationError(
+            f"Transição de {pedido_atual.get_status_display()} para "
+            f"{dict(Pedido.STATUS)[novo_status]} não permitida."
+        )
+
+    HistoricoStatusPedido.objects.create(
+        pedido=pedido_atual,
+        status_anterior=pedido_atual.status,
+        status_novo=novo_status,
+        usuario=usuario if usuario and getattr(usuario, "is_authenticated", True) else None,
+        observacao=observacao,
+    )
+    pedido_atual.status = novo_status
+    pedido_atual.save(update_fields=["status"])
+    pedido.status = novo_status
+    return pedido
+
+
+@transaction.atomic
+def registrar_status_inicial(pedido, usuario=None):
+    from .models import HistoricoStatusPedido
+
+    HistoricoStatusPedido.objects.create(
+        pedido=pedido,
+        status_anterior="",
+        status_novo=pedido.status,
+        usuario=usuario if usuario and getattr(usuario, "is_authenticated", True) else None,
+        observacao="Pedido criado.",
+    )
+
+
 def _normalizar_pagamentos(forma_pagamento, pagamentos=None):
     if pagamentos is None:
         return [{"forma": forma_pagamento}]
@@ -74,7 +120,8 @@ def concluir_pedido(pedido, linhas, forma_pagamento, desconto, usuario, pagament
         raise ValidationError("A soma dos pagamentos deve corresponder ao total da venda.")
 
     pedido.forma_pagamento = "misto" if len(lista_pagamentos) > 1 or forma_pagamento == "misto" else forma_pagamento
-    pedido.status="concluido"; pedido.concluido_em=timezone.now(); pedido.save()
+    pedido.concluido_em=timezone.now(); pedido.save()
+    alterar_status_pedido(pedido, "concluido", usuario, "Venda concluída.")
 
     for item in lista_pagamentos:
         Pagamento.objects.create(pedido=pedido, forma=item["forma"], valor=item["valor"], referencia=item["referencia"])
@@ -114,10 +161,10 @@ def cancelar_pedido(pedido, usuario, justificativa):
             devolver_ao_lote(alocacao.lote.produto, alocacao.lote, alocacao.quantidade,
                 usuario=usuario, referencia=str(pedido.numero),
                 observacao=f"Cancelamento da venda {pedido.numero}: {justificativa}")
-    pedido.status = "cancelado"
     pedido.cancelado_em = timezone.now()
     pedido.observacoes = (pedido.observacoes + chr(10) + "Cancelamento: " + justificativa).strip()
-    pedido.save(update_fields=["status", "cancelado_em", "observacoes"])
+    pedido.save(update_fields=["cancelado_em", "observacoes"])
+    alterar_status_pedido(pedido, "cancelado", usuario, justificativa)
     return pedido
 
 

@@ -89,6 +89,18 @@ class Pedido(models.Model):
         return pagamento
 
 
+class HistoricoStatusPedido(models.Model):
+    pedido = models.ForeignKey(Pedido, on_delete=models.CASCADE, related_name="historicos_status")
+    status_anterior = models.CharField(max_length=12, choices=Pedido.STATUS, blank=True)
+    status_novo = models.CharField(max_length=12, choices=Pedido.STATUS)
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    observacao = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["criado_em", "pk"]
+
+
 class ItemPedido(models.Model):
     pedido=models.ForeignKey(Pedido,on_delete=models.PROTECT,related_name="itens")
     produto=models.ForeignKey("catalog.Produto",null=True,blank=True,on_delete=models.PROTECT)
