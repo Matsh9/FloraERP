@@ -33,6 +33,7 @@ class Pedido(models.Model):
     criado_em=models.DateTimeField(auto_now_add=True)
     concluido_em=models.DateTimeField(null=True,blank=True)
     cancelado_em=models.DateTimeField(null=True,blank=True)
+    guia_whatsapp_em=models.DateTimeField(null=True,blank=True)
 
     class Meta: ordering=["-criado_em"]
 

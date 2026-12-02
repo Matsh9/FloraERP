@@ -1,4 +1,7 @@
 from django.db import models
+from apps.core.utils import normalizar_telefone
+
+
 class Cliente(models.Model):
     nome=models.CharField(max_length=160)
     cpf=models.CharField(max_length=14,blank=True,db_index=True)
@@ -20,6 +23,10 @@ class Cliente(models.Model):
     atualizado_em=models.DateTimeField(auto_now=True)
     class Meta: ordering=["nome"]
     def __str__(self): return self.nome
+    @property
+    def whatsapp_normalizado(self):
+        return normalizar_telefone(self.whatsapp or self.telefone)
+
     def clean(self):
         from django.core.exceptions import ValidationError
         import re

@@ -2,12 +2,17 @@ import json
 from decimal import Decimal, InvalidOperation
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.views.decorators.http import require_POST
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.db.models import Q
+from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import render,redirect,get_object_or_404
-from django.http import HttpResponse
 from django.utils import timezone
-from apps.catalog.models import Produto,Kit
+from django.utils.http import urlencode
+from apps.catalog.models import FichaBotanica,Produto,Kit
+from apps.core.models import RegistroAuditoria
+from apps.core.utils import normalizar_telefone
 from apps.customers.models import Cliente
 from .forms import PedidoPersonalizadoForm
 from .models import Pedido,ItemPedido
@@ -45,7 +50,78 @@ def detalhe(request, pk):
         "itens", "itens__alocacoes_lote__lote", "itens__alocacoes_lote__lote__produto", "pagamentos"
     ), pk=pk)
     pode_cancelar = request.user.is_superuser or request.user.groups.filter(name="Administrador").exists()
-    return render(request, "sales/detalhe.html", {"pedido": pedido, "pode_cancelar": pode_cancelar})
+    if pedido.status != "concluido":
+        guia_indisponivel_motivo = "O guia de cuidados está disponível apenas para vendas concluídas."
+    elif not pedido.cliente:
+        guia_indisponivel_motivo = "Cadastre um cliente para preparar o guia de cuidados."
+    elif not pedido.cliente.whatsapp_normalizado:
+        guia_indisponivel_motivo = "O cliente não possui um telefone válido para WhatsApp."
+    else:
+        guia_indisponivel_motivo = ""
+    return render(request, "sales/detalhe.html", {
+        "pedido": pedido,
+        "pode_cancelar": pode_cancelar,
+        "guia_indisponivel_motivo": guia_indisponivel_motivo,
+    })
+
+
+@login_required
+@require_POST
+def guia_whatsapp(request, pk):
+    pedido = get_object_or_404(Pedido.objects.select_related("cliente").prefetch_related(
+        "itens__produto", "itens__kit__componentes__produto"
+    ), pk=pk)
+    if pedido.status != "concluido":
+        messages.error(request, "O guia de cuidados está disponível apenas para vendas concluídas.")
+        return redirect("venda_detalhe", pk=pk)
+    if not pedido.cliente:
+        messages.error(request, "Cadastre um cliente para preparar o guia de cuidados.")
+        return redirect("venda_detalhe", pk=pk)
+
+    telefone = normalizar_telefone(pedido.cliente.whatsapp or pedido.cliente.telefone)
+    if not telefone:
+        messages.error(request, "O cliente não possui um telefone válido para WhatsApp.")
+        return redirect("venda_detalhe", pk=pk)
+
+    produtos = []
+    for item in pedido.itens.all():
+        if item.produto_id:
+            produtos.append(item.produto)
+        if item.kit_id:
+            produtos.extend(componente.produto for componente in item.kit.componentes.all())
+
+    linhas_guia = []
+    produtos_incluidos = set()
+    for produto in produtos:
+        if produto.pk in produtos_incluidos:
+            continue
+        produtos_incluidos.add(produto.pk)
+        try:
+            ficha = produto.ficha_botanica
+        except FichaBotanica.DoesNotExist:
+            continue
+        linhas_guia.append(
+            f"{produto.nome} — iluminação: {ficha.iluminacao}; "
+            f"rega: {ficha.rega}; temperatura: {ficha.temperatura}; "
+            f"cuidados: {ficha.cuidados_especiais}"
+        )
+
+    mensagem = (
+        f"Olá, {pedido.cliente.nome}! Obrigado pela compra na FloraERP."
+        "\n\nGuia de cuidados:\n" + "\n".join(linhas_guia)
+    )
+    with transaction.atomic():
+        pedido.guia_whatsapp_em = timezone.now()
+        pedido.save(update_fields=["guia_whatsapp_em"])
+        RegistroAuditoria.objects.create(
+            usuario=request.user,
+            acao="Guia de cuidados aberto via WhatsApp",
+            entidade="Pedido",
+            entidade_id=str(pedido.pk),
+            detalhes="Guia de cuidados preparado para abertura no WhatsApp.",
+        )
+
+    return HttpResponseRedirect(f"https://wa.me/{telefone}?{urlencode({'text': mensagem})}")
 @login_required
 def comprovante(request,pk): return render(request,"sales/comprovante.html",{"pedido":get_object_or_404(Pedido.objects.prefetch_related("itens","pagamentos"),pk=pk)})
 @login_required

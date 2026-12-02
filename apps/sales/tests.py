@@ -1,12 +1,156 @@
 from decimal import Decimal
+from urllib.parse import parse_qs, urlparse
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.urls import reverse
 
-from apps.catalog.models import Categoria, Produto
-from .models import Pedido, Pagamento
+from apps.catalog.models import Categoria, FichaBotanica, ItemKit, Kit, Produto
+from apps.core.models import RegistroAuditoria
+from apps.core.utils import normalizar_telefone
+from apps.customers.models import Cliente
+from .models import ItemPedido, Pedido, Pagamento
 from apps.inventory.models import Lote
 from .services import concluir_pedido
+
+
+class NormalizarTelefoneTests(TestCase):
+    def test_normaliza_formatos_nacionais_e_internacional(self):
+        casos = [
+            ("1198765432", "551198765432"),
+            ("11987654321", "5511987654321"),
+            ("551198765432", "551198765432"),
+            ("5511987654321", "5511987654321"),
+            ("+1 (202) 555-0123", "12025550123"),
+        ]
+        for telefone, esperado in casos:
+            with self.subTest(telefone=telefone):
+                self.assertEqual(normalizar_telefone(telefone), esperado)
+
+    def test_numero_invalido_retorna_none(self):
+        self.assertIsNone(normalizar_telefone("12345"))
+
+
+class GuiaWhatsappTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="atendente", password="senha123")
+        self.client.force_login(self.user)
+        self.categoria = Categoria.objects.create(nome="Plantas", slug="plantas")
+        self.cliente = Cliente.objects.create(
+            nome="Ana",
+            telefone="(11) 98765-4321",
+        )
+        self.produto = Produto.objects.create(
+            nome="Rosa",
+            sku="ROS-GUIA",
+            categoria=self.categoria,
+            preco_venda=Decimal("50.00"),
+        )
+        FichaBotanica.objects.create(
+            produto=self.produto,
+            iluminacao="Luz indireta",
+            rega="Regar semanalmente",
+            temperatura="18 a 25 C",
+            cuidados_especiais="Evitar sol forte",
+        )
+
+    def criar_pedido(self, *, status="concluido", cliente=None):
+        return Pedido.objects.create(
+            cliente=self.cliente if cliente is None else cliente,
+            status=status,
+        )
+
+    def adicionar_produto(self, pedido, produto, nome=None):
+        return ItemPedido.objects.create(
+            pedido=pedido,
+            produto=produto,
+            nome_item=nome or produto.nome,
+            quantidade=Decimal("1"),
+            preco_unitario=Decimal("50.00"),
+            total=Decimal("50.00"),
+        )
+
+    def disparar_guia(self, pedido):
+        return self.client.post(reverse("venda_guia_whatsapp", args=[pedido.pk]))
+
+    def test_recusa_venda_sem_cliente_ou_nao_concluida(self):
+        sem_cliente = Pedido.objects.create(status="concluido")
+        nao_concluida = self.criar_pedido(status="aberto")
+
+        for pedido in (sem_cliente, nao_concluida):
+            with self.subTest(pedido=pedido.pk):
+                response = self.disparar_guia(pedido)
+                self.assertRedirects(
+                    response,
+                    reverse("venda_detalhe", args=[pedido.pk]),
+                    fetch_redirect_response=False,
+                )
+                pedido.refresh_from_db()
+                self.assertIsNone(pedido.guia_whatsapp_em)
+        self.assertFalse(RegistroAuditoria.objects.exists())
+
+    def test_produto_sem_ficha_fica_fora_da_mensagem(self):
+        pedido = self.criar_pedido()
+        self.adicionar_produto(pedido, self.produto)
+        sem_ficha = Produto.objects.create(
+            nome="Samambaia",
+            sku="SAM-GUIA",
+            categoria=self.categoria,
+            preco_venda=Decimal("30.00"),
+        )
+        self.adicionar_produto(pedido, sem_ficha)
+
+        response = self.disparar_guia(pedido)
+        mensagem = parse_qs(urlparse(response["Location"]).query)["text"][0]
+
+        self.assertIn("Rosa", mensagem)
+        self.assertIn("temperatura: 18 a 25 C", mensagem)
+        self.assertNotIn("Samambaia", mensagem)
+
+    def test_componentes_de_kit_entram_na_mensagem(self):
+        pedido = self.criar_pedido()
+        kit = Kit.objects.create(nome="Kit jardim", preco_venda=Decimal("80.00"))
+        componente = Produto.objects.create(
+            nome="Jiboia",
+            sku="JIB-GUIA",
+            categoria=self.categoria,
+            preco_venda=Decimal("30.00"),
+        )
+        FichaBotanica.objects.create(
+            produto=componente,
+            iluminacao="Meia-sombra",
+            rega="Manter úmido",
+            temperatura="20 a 28 C",
+            cuidados_especiais="Sem encharcar",
+        )
+        ItemKit.objects.create(kit=kit, produto=componente, quantidade=Decimal("1"))
+        ItemPedido.objects.create(
+            pedido=pedido,
+            kit=kit,
+            nome_item=kit.nome,
+            quantidade=Decimal("1"),
+            preco_unitario=Decimal("80.00"),
+            total=Decimal("80.00"),
+        )
+
+        response = self.disparar_guia(pedido)
+        mensagem = parse_qs(urlparse(response["Location"]).query)["text"][0]
+
+        self.assertIn("Jiboia", mensagem)
+        self.assertIn("iluminação: Meia-sombra", mensagem)
+
+    def test_registra_data_auditoria_e_redireciona_com_telefone_normalizado(self):
+        pedido = self.criar_pedido()
+        self.adicionar_produto(pedido, self.produto)
+
+        response = self.disparar_guia(pedido)
+
+        pedido.refresh_from_db()
+        self.assertIsNotNone(pedido.guia_whatsapp_em)
+        self.assertTrue(response["Location"].startswith("https://wa.me/5511987654321?"))
+        auditoria = RegistroAuditoria.objects.get(entidade="Pedido", entidade_id=str(pedido.pk))
+        self.assertEqual(auditoria.usuario, self.user)
+        self.assertEqual(auditoria.acao, "Guia de cuidados aberto via WhatsApp")
 
 
 class PagamentoManagementTests(TestCase):
