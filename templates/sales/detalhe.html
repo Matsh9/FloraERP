@@ -1,0 +1,35 @@
+{% extends "base.html" %}{% block content %}<div class="page-heading"><div><p class="eyebrow">VENDA</p><h1>Pedido #{{ pedido.numero|stringformat:".8s" }}</h1><p class="muted">{{ pedido.criado_em|date:"d/m/Y H:i" }} · {{ pedido.get_status_display }}</p></div><a class="btn secondary" href="{% url 'venda_comprovante' pedido.pk %}" target="_blank">Imprimir comprovante</a></div><div class="content-grid"><article class="panel"><h2>Itens vendidos</h2><div class="table-wrap"><table><thead><tr><th>Item</th><th>Qtd.</th><th>Unitário</th><th>Total</th><th>Lotes consumidos</th></tr></thead><tbody>{% for i in pedido.itens.all %}<tr><td>{{ i.nome_item }}</td><td>{{ i.quantidade|floatformat:"-2" }}</td><td>R$ {{ i.preco_unitario|floatformat:2 }}</td><td>R$ {{ i.total|floatformat:2 }}</td><td>{% for alocacao in i.alocacoes_lote.all %}<small>{{ alocacao.lote.produto.nome }} · {{ alocacao.lote.codigo }}: {{ alocacao.quantidade|floatformat:"-2" }}</small>{% if not forloop.last %}<br>{% endif %}{% empty %}—{% endfor %}</td></tr>{% endfor %}</tbody></table></div><div class="total-row"><span>Subtotal</span><strong>R$ {{ pedido.subtotal|floatformat:2 }}</strong></div><div class="total-row"><span>Desconto</span><strong>R$ {{ pedido.desconto|floatformat:2 }}</strong></div><div class="total-row grand-total"><span>Total</span><strong>R$ {{ pedido.total|floatformat:2 }}</strong></div></article><article class="panel"><h2>Dados da venda</h2><p><strong>Cliente:</strong> {{ pedido.cliente|default:"Consumidor final" }}</p><p><strong>Atendente:</strong> {{ pedido.atendente|default:"—" }}</p><p><strong>Pagamento:</strong> {{ pedido.get_forma_pagamento_display|default:"—" }}</p>
+<div class="payment-summary">
+  <p><strong>Recebido:</strong> R$ {{ pedido.total_pago|floatformat:2 }}</p>
+  <p><strong>Saldo pendente:</strong> R$ {{ pedido.valor_restante|floatformat:2 }}</p>
+</div>
+{% if pedido.pagamentos.all %}
+  <h3>Histórico de pagamentos</h3>
+  <ul class="payment-list">
+    {% for pagamento in pedido.pagamentos.all %}
+      <li>{{ pagamento.get_forma_display }} — R$ {{ pagamento.valor|floatformat:2 }}{% if pagamento.referencia %} · {{ pagamento.referencia }}{% endif %}{% if pagamento.estornado_em %} · Estornado{% endif %}</li>
+    {% endfor %}
+  </ul>
+{% endif %}
+{% if pedido.status == "concluido" %}
+  <form method="post" action="{% url 'venda_pagamento' pedido.pk %}" class="stacked-form">
+    {% csrf_token %}
+    <div class="form-grid compact">
+      <label>Forma de pagamento
+        <select name="forma_pagamento">
+          <option value="pix">Pix</option>
+          <option value="dinheiro">Dinheiro</option>
+          <option value="credito">Cartão de crédito</option>
+          <option value="debito">Cartão de débito</option>
+        </select>
+      </label>
+      <label>Valor
+        <input type="number" name="valor" min="0.01" step="0.01" value="{{ pedido.valor_restante|floatformat:'-2' }}">
+      </label>
+    </div>
+    <label>Referência
+      <input type="text" name="referencia" placeholder="Ex.: confirmação, terminal, observação">
+    </label>
+    <button class="btn primary full" type="submit">Registrar pagamento</button>
+  </form>
+{% endif %}{% if not guia_indisponivel_motivo %}<form method="post" action="{% url 'venda_guia_whatsapp' pedido.pk %}" target="_blank" class="stacked-form">{% csrf_token %}<button class="btn primary full" type="submit">Preparar guia no WhatsApp ↗</button></form>{% else %}<p class="muted">{{ guia_indisponivel_motivo }}</p>{% endif %}{% if pode_cancelar and pedido.status != "cancelado" %}<form method="post" action="{% url 'venda_cancelar' pedido.pk %}" class="cancel-form">{% csrf_token %}<label>Motivo do cancelamento<textarea name="motivo" required></textarea></label><button class="btn danger" data-confirm="Cancelar este pedido e estornar o que já foi pago?">Cancelar pedido</button></form>{% endif %}</article></div><section class="panel"><h2>Histórico de status</h2><ol>{% for evento in historico_status %}<li>{{ evento.criado_em|date:"d/m/Y H:i" }} — {% if evento.status_anterior %}{{ evento.get_status_anterior_display }} → {% endif %}{{ evento.get_status_novo_display }}{% if evento.usuario %} · {{ evento.usuario }}{% endif %}{% if evento.observacao %} · {{ evento.observacao }}{% endif %}</li>{% empty %}<li>Nenhum histórico de status.</li>{% endfor %}</ol></section>{% endblock %}

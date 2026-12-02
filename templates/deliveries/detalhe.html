@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">LOGÍSTICA</p><h1>Entrega #{{ entrega.pk }}</h1><p class="muted">Pedido <a class="text-link" href="{% url 'venda_detalhe' entrega.pedido.pk %}">#{{ entrega.pedido.numero|stringformat:".8s" }}</a></p></div><a class="btn secondary" href="{% url 'entregas_lista' %}">Voltar às entregas</a></div>
+<div class="panel">
+<p><strong>Status:</strong> <span class="tag {{ entrega.status }}">{{ entrega.get_status_display }}</span></p>
+<p><strong>Cliente:</strong> {{ entrega.cliente.nome }}</p>
+<p><strong>Data prevista:</strong> {{ entrega.data_entrega|date:"d/m/Y" }} às {{ entrega.horario_entrega|time:"H:i" }}</p>
+<p><strong>Endereço:</strong> {{ entrega.endereco }}, {{ entrega.numero }}{% if entrega.complemento %}, {{ entrega.complemento }}{% endif %}{% if entrega.bairro %}, {{ entrega.bairro }}{% endif %}, {{ entrega.cidade }} {{ entrega.estado }} {{ entrega.cep }}</p>
+<p><strong>Responsável:</strong> {{ entrega.responsavel|default:"—" }}</p>
+<p><strong>Observação:</strong> {{ entrega.observacoes|default:"—" }}</p>
+{% if is_admin and entrega.status == "pendente" %}
+<form method="post" action="{% url 'entrega_mudar_status' entrega.pk %}">{% csrf_token %}<button class="btn primary" name="status" value="em_rota">Iniciar rota</button><button class="btn secondary" name="status" value="cancelada">Cancelar entrega</button></form>
+{% elif is_admin and entrega.status == "em_rota" %}
+<form method="post" action="{% url 'entrega_mudar_status' entrega.pk %}">{% csrf_token %}<button class="btn primary" name="status" value="entregue">Marcar como entregue</button><button class="btn secondary" name="status" value="cancelada">Cancelar entrega</button></form>
+{% endif %}
+</div>
+{% endblock %}

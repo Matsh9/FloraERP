@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">INTELIGÊNCIA DE NEGÓCIO</p><h1>Relatórios gerenciais</h1><p class="muted">Indicadores calculados a partir dos registros do sistema.</p></div></div>
+<div class="panel"><form class="filter-bar" method="get"><label>De <input type="date" name="inicio" value="{{ inicio }}"></label><label>Até <input type="date" name="fim" value="{{ fim }}"></label><button class="btn secondary">Aplicar período</button></form></div>
+
+<section class="panel">
+<h2>Vendas no período</h2>
+<div class="table-wrap"><table><thead><tr><th>Indicador</th><th>Valor</th></tr></thead><tbody>
+<tr><td>Total vendido</td><td>R$ {{ total_vendido|floatformat:2 }}</td></tr>
+<tr><td>Número de pedidos</td><td>{{ quantidade_pedidos }}</td></tr>
+<tr><td>Ticket médio</td><td>R$ {{ ticket_medio|floatformat:2 }}</td></tr>
+</tbody></table></div>
+<h3>Totais por forma de pagamento</h3>
+<div class="table-wrap"><table><thead><tr><th>Forma de pagamento</th><th>Pagamentos</th><th>Total</th></tr></thead><tbody>
+{% for linha in pagamentos %}<tr><td>{{ linha.forma_nome }}</td><td>{{ linha.pagamentos }}</td><td>R$ {{ linha.total|floatformat:2 }}</td></tr>{% empty %}<tr><td colspan="3" class="empty-state">Sem pagamentos no período.</td></tr>{% endfor %}
+</tbody></table></div>
+<a class="btn secondary" href="{% url 'relatorios_index' %}?inicio={{ inicio }}&fim={{ fim }}&formato=csv">Exportar CSV</a>
+</section>
+
+<section class="content-grid">
+<article class="panel"><h2>Produtos mais vendidos por quantidade</h2><div class="table-wrap"><table><thead><tr><th>Produto</th><th>Quantidade</th><th>Valor</th></tr></thead><tbody>
+{% for linha in produtos_quantidade %}<tr><td>{{ linha.nome_item }}</td><td>{{ linha.quantidade|floatformat:"-2" }}</td><td>R$ {{ linha.valor|floatformat:2 }}</td></tr>{% empty %}<tr><td colspan="3" class="empty-state">Sem vendas no período.</td></tr>{% endfor %}
+</tbody></table></div><a class="btn secondary" href="{% url 'relatorios_index' %}?inicio={{ inicio }}&fim={{ fim }}&formato=csv">Exportar CSV</a></article>
+<article class="panel"><h2>Produtos mais vendidos por valor</h2><div class="table-wrap"><table><thead><tr><th>Produto</th><th>Quantidade</th><th>Valor</th></tr></thead><tbody>
+{% for linha in produtos_valor %}<tr><td>{{ linha.nome_item }}</td><td>{{ linha.quantidade|floatformat:"-2" }}</td><td>R$ {{ linha.valor|floatformat:2 }}</td></tr>{% empty %}<tr><td colspan="3" class="empty-state">Sem vendas no período.</td></tr>{% endfor %}
+</tbody></table></div><a class="btn secondary" href="{% url 'relatorios_index' %}?inicio={{ inicio }}&fim={{ fim }}&formato=csv">Exportar CSV</a></article>
+</section>
+
+<section class="panel">
+<h2>Estoque</h2><p><strong>Valor total em estoque a custo:</strong> R$ {{ valor_estoque_custo|floatformat:2 }}</p>
+<h3>Produtos abaixo ou no estoque mínimo</h3>
+<div class="table-wrap"><table><thead><tr><th>Produto</th><th>SKU</th><th>Estoque</th><th>Mínimo</th></tr></thead><tbody>
+{% for produto in estoque_baixo %}<tr><td>{{ produto.nome }}</td><td>{{ produto.sku }}</td><td>{{ produto.estoque|floatformat:"-2" }}</td><td>{{ produto.estoque_minimo|floatformat:"-2" }}</td></tr>{% empty %}<tr><td colspan="4" class="empty-state">Nenhum produto abaixo do mínimo.</td></tr>{% endfor %}
+</tbody></table></div>
+<a class="btn secondary" href="{% url 'relatorios_index' %}?inicio={{ inicio }}&fim={{ fim }}&formato=csv">Exportar CSV</a>
+</section>
+
+<section class="panel">
+<h2>Compras recebidas no período</h2>
+<div class="table-wrap"><table><thead><tr><th>Fornecedor</th><th>Compras</th><th>Total</th></tr></thead><tbody>
+{% for linha in compras_fornecedor %}<tr><td>{{ linha.compra__fornecedor__razao_social }}</td><td>{{ linha.compras }}</td><td>R$ {{ linha.total|floatformat:2 }}</td></tr>{% empty %}<tr><td colspan="3" class="empty-state">Sem compras recebidas no período.</td></tr>{% endfor %}
+</tbody></table></div>
+<a class="btn secondary" href="{% url 'relatorios_index' %}?inicio={{ inicio }}&fim={{ fim }}&formato=csv">Exportar CSV</a>
+</section>
+{% endblock %}
