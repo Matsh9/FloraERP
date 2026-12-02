@@ -25,6 +25,23 @@ class FloraTests(TestCase):
   c=TestClient(); self.assertRedirects(c.get(reverse("dashboard")),reverse("login")+"?next=/")
   self.assertEqual(self.client.get(reverse("dashboard")).status_code,200)
  def test_product_list(self): self.assertContains(self.client.get(reverse("catalogo_lista")),"Samambaia")
+ def test_global_search_finds_lote_by_code(self):
+  response=self.client.get(reverse("pesquisa_global"),{"q":"LOTE-TESTE"})
+  self.assertContains(response,"LOTE-TESTE")
+  self.assertContains(response,reverse("estoque_lotes"))
+ def test_global_search_has_encoded_web_search_link(self):
+  response=self.client.get(reverse("pesquisa_global"),{"q":"rosa & margarida"})
+  self.assertContains(response,"Pesquisar na web")
+  self.assertContains(response,'href="https://www.google.com/search?q=rosa%20%26%20margarida"')
+  self.assertContains(response,'target="_blank" rel="noopener"')
+ def test_header_shows_combined_inventory_alert_count(self):
+  self.p.estoque=Decimal("2")
+  self.p.save(update_fields=["estoque"])
+  Lote.objects.filter(produto=self.p).update(data_validade=timezone.localdate()+timedelta(days=30))
+  self.assertContains(self.client.get(reverse("dashboard")),"Alertas: 2")
+ def test_login_page_does_not_show_inventory_alert_count(self):
+  response=TestClient().get(reverse("login"))
+  self.assertNotContains(response,"Alertas:")
  def test_sale_deducts_stock_and_records_price(self):
   order=Pedido.objects.create(atendente=self.user,cliente=self.c)
   concluir_pedido(order,[{"produto_id":self.p.pk,"quantidade":"2"}],"pix",Decimal("5"),self.user)

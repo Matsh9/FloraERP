@@ -63,6 +63,10 @@ def pesquisa_global(request):
 
     clientes = Cliente.objects.filter(nome__icontains=q) if q else Cliente.objects.none()
     pedidos = Pedido.objects.filter(numero__icontains=q) if q else Pedido.objects.none()
+    lotes = (
+        Lote.objects.filter(Q(codigo__icontains=q) | Q(produto__nome__icontains=q))
+        if q else Lote.objects.none()
+    )
     fornecedores = (
         Fornecedor.objects.filter(
             Q(razao_social__icontains=q)
@@ -79,5 +83,6 @@ def pesquisa_global(request):
         "produtos": produtos.distinct()[:10],
         "clientes": clientes[:10],
         "pedidos": pedidos[:10],
+        "lotes": lotes.select_related("produto")[:10],
         "fornecedores": fornecedores[:10],
     })
