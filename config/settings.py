@@ -14,7 +14,7 @@ INSTALLED_APPS = [
     "django.contrib.admin","django.contrib.auth","django.contrib.contenttypes",
     "django.contrib.sessions","django.contrib.messages","django.contrib.staticfiles",
     "apps.core","apps.accounts","apps.catalog","apps.customers","apps.inventory",
-    "apps.sales","apps.deliveries","apps.reports","apps.suppliers",
+    "apps.sales","apps.deliveries","apps.reports","apps.suppliers","apps.purchases",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",

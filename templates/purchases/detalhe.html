@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">COMPRAS</p><h1>Compra #{{ compra.pk }}</h1><p class="muted">{{ compra.fornecedor }} · {{ compra.data_compra|date:"d/m/Y" }}</p></div><a class="btn secondary" href="{% url 'compras_lista' %}">← Voltar às compras</a></div>
+<div class="content-grid">
+  <article class="panel">
+    <h2>Itens da compra</h2>
+    <div class="table-wrap"><table><thead><tr><th>Produto</th><th>Lote</th><th>Validade</th><th>Qtd.</th><th>Custo unit.</th><th>Subtotal</th></tr></thead><tbody>
+      {% for item in itens %}<tr><td><a class="text-link" href="{% url 'produto_detalhe' item.produto_id %}">{{ item.produto.nome }}</a></td><td>{{ item.lote.codigo|default:"—" }}</td><td>{{ item.data_validade|date:"d/m/Y" }}</td><td>{{ item.quantidade|floatformat:"-2" }}</td><td>R$ {{ item.custo_unitario|floatformat:2 }}</td><td>R$ {{ item.subtotal|floatformat:2 }}</td></tr>{% empty %}<tr><td colspan="6" class="empty-state">Esta compra não possui itens.</td></tr>{% endfor %}
+    </tbody></table></div>
+    <div class="total-row grand-total"><span>Total</span><strong>R$ {{ total|floatformat:2 }}</strong></div>
+  </article>
+  <article class="panel">
+    <h2>Resumo</h2>
+    <p><strong>Status:</strong> {% if compra.status == "recebida" %}<span class="tag green">{{ compra.get_status_display }}</span>{% elif compra.status == "cancelada" %}<span class="tag cancelado">{{ compra.get_status_display }}</span>{% else %}<span class="tag amber">{{ compra.get_status_display }}</span>{% endif %}</p>
+    <p><strong>Documento:</strong> {{ compra.numero_documento|default:"—" }}</p>
+    <p><strong>Registrada por:</strong> {{ compra.usuario|default:"—" }}</p>
+    {% if compra.recebido_em %}<p><strong>Recebida em:</strong> {{ compra.recebido_em|date:"d/m/Y H:i" }}</p><p><strong>Recebida por:</strong> {{ compra.recebido_por|default:"—" }}</p>{% endif %}
+    <p><strong>Observação:</strong> {{ compra.observacao|default:"—" }}</p>
+    {% if pode_gerir and compra.status == "pendente" %}
+      <form method="post" action="{% url 'compra_receber' compra.pk %}">{% csrf_token %}<button class="btn primary full" data-confirm="Confirmar o recebimento desta compra?">Confirmar recebimento</button></form>
+      <form method="post" action="{% url 'compra_cancelar' compra.pk %}" style="margin-top:10px">{% csrf_token %}<button class="btn danger full" data-confirm="Cancelar esta compra?">Cancelar compra</button></form>
+    {% endif %}
+  </article>
+</div>
+{% endblock %}
