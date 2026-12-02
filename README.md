@@ -36,7 +36,10 @@ O administrador é o superusuário ou um usuário do grupo `Administrador`; pode
 - Cadastro de clientes.
 - Cadastro de fornecedores.
 - Compras pendentes; o recebimento cria lotes e atualiza o estoque de forma tudo ou nada.
-- Entregas.
+- Entregas com lista filtrável, detalhe e transições de status pendente, em rota, entregue ou cancelada; somente administradores alteram o status.
+- Pedidos com histórico e linha do tempo de status; cancelamento com motivo obrigatório e estorno de estoque por lote e de pagamentos, permitido somente a administradores.
+- Relatórios para administradores: vendas no período, produtos mais vendidos, estoque e compras por fornecedor, com exportação CSV.
+- Dashboard com indicadores de vendas, pedidos por status, entregas, estoque e validade; valores financeiros são exibidos somente para administradores.
 - Pesquisa global de produtos, clientes, fornecedores, pedidos e lotes, com link para busca na web.
 - Indicador “Alertas” no topo da tela.
 - Guia de cuidados que abre o WhatsApp com a mensagem pronta; o usuário faz o envio.
