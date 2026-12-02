@@ -1,8 +1,12 @@
 from datetime import timedelta
 from decimal import Decimal
+from urllib.parse import parse_qs, urlparse
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.shortcuts import resolve_url
 from django.test import TestCase
+from django.urls import reverse
 from django.utils import timezone
 from apps.catalog.models import Categoria, Produto, Kit, ItemKit
 from apps.sales.models import Pedido, AlocacaoLote
@@ -132,3 +136,80 @@ class ControleLotesTests(TestCase):
         total_lotes = sum(Lote.objects.filter(produto=self.produto).values_list("quantidade_disponivel", flat=True), Decimal("0"))
         self.produto.refresh_from_db()
         self.assertEqual(self.produto.estoque, total_lotes)
+
+
+class AlertasTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="alertas", password="teste123")
+        self.categoria = Categoria.objects.create(nome="Plantas", slug="plantas")
+        self.hoje = timezone.localdate()
+        self.client.force_login(self.user)
+
+    def criar_produto(self, sku, estoque, estoque_minimo):
+        return Produto.objects.create(
+            nome=f"Produto {sku}",
+            sku=sku,
+            categoria=self.categoria,
+            preco_venda=Decimal("10.00"),
+            estoque=Decimal(str(estoque)),
+            estoque_minimo=Decimal(str(estoque_minimo)),
+        )
+
+    def criar_lote(self, produto, codigo, data_validade):
+        return Lote.objects.create(
+            produto=produto,
+            codigo=codigo,
+            quantidade_inicial=Decimal("5.00"),
+            quantidade_disponivel=Decimal("5.00"),
+            data_entrada=min(self.hoje, data_validade),
+            data_validade=data_validade,
+            custo_unitario=Decimal("4.00"),
+        )
+
+    def test_produto_com_estoque_igual_ao_minimo_aparece(self):
+        produto = self.criar_produto("ALERTA-01", 5, 5)
+
+        response = self.client.get(reverse("estoque_alertas"))
+
+        self.assertIn(produto, response.context["produtos"])
+
+    def test_produto_com_estoque_acima_do_minimo_nao_aparece(self):
+        produto = self.criar_produto("ALERTA-02", 6, 5)
+
+        response = self.client.get(reverse("estoque_alertas"))
+
+        self.assertNotIn(produto, response.context["produtos"])
+
+    def test_lote_vencido_aparece(self):
+        produto = self.criar_produto("ALERTA-03", 5, 0)
+        lote = self.criar_lote(produto, "VENCIDO", self.hoje - timedelta(days=1))
+
+        response = self.client.get(reverse("estoque_alertas"))
+
+        self.assertIn(lote, response.context["lotes_alerta"])
+
+    def test_lote_que_vence_em_ate_30_dias_aparece(self):
+        produto = self.criar_produto("ALERTA-04", 5, 0)
+        lote = self.criar_lote(produto, "PROXIMO", self.hoje + timedelta(days=30))
+
+        response = self.client.get(reverse("estoque_alertas"))
+
+        self.assertIn(lote, response.context["lotes_alerta"])
+
+    def test_lote_que_vence_em_mais_de_30_dias_nao_aparece(self):
+        produto = self.criar_produto("ALERTA-05", 6, 5)
+        lote = self.criar_lote(produto, "FUTURO", self.hoje + timedelta(days=31))
+
+        response = self.client.get(reverse("estoque_alertas"))
+
+        self.assertNotIn(lote, response.context["lotes_alerta"])
+        self.assertNotIn(produto, response.context["produtos"])
+
+    def test_usuario_anonimo_e_redirecionado_para_login(self):
+        self.client.logout()
+
+        response = self.client.get(reverse("estoque_alertas"))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(urlparse(response.url).path, urlparse(resolve_url(settings.LOGIN_URL)).path)
+        self.assertEqual(parse_qs(urlparse(response.url).query)["next"], [reverse("estoque_alertas")])
