@@ -3,7 +3,7 @@ from django.conf import settings
 from apps.sales.models import Pedido
 from apps.customers.models import Cliente
 class Entrega(models.Model):
-    STATUS=[("agendada","Agendada"),("preparacao","Em preparação"),("saiu","Saiu para entrega"),("entregue","Entregue"),("cancelada","Cancelada")]
+    STATUS=[("pendente","Pendente"),("em_rota","Em rota"),("entregue","Entregue"),("cancelada","Cancelada")]
     pedido=models.OneToOneField(Pedido,on_delete=models.PROTECT,related_name="entrega")
     cliente=models.ForeignKey(Cliente,on_delete=models.PROTECT)
     telefone=models.CharField(max_length=24)
@@ -19,7 +19,7 @@ class Entrega(models.Model):
     horario_entrega=models.TimeField()
     observacoes=models.TextField(blank=True)
     responsavel=models.CharField(max_length=120,blank=True)
-    status=models.CharField(max_length=12,choices=STATUS,default="agendada")
+    status=models.CharField(max_length=12,choices=STATUS,default="pendente")
     entregue_em=models.DateTimeField(null=True,blank=True)
     criado_em=models.DateTimeField(auto_now_add=True)
     def clean(self):
