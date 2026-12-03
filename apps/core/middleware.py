@@ -1,8 +1,14 @@
+import logging
+
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_ipv46_address
+from django.db.utils import OperationalError, ProgrammingError
 
 from apps.core.audit_context import evento_auditoria_na_requisicao
 from apps.core.models import RegistroAuditoria
+
+
+logger = logging.getLogger(__name__)
 
 
 class AuditoriaRequisicaoMiddleware:
@@ -53,15 +59,20 @@ class AuditoriaRequisicaoMiddleware:
             except ValidationError:
                 ip = None
 
-        RegistroAuditoria.objects.create(
-            usuario=usuario,
-            acao=f"{request.method} {request.path}"[:100],
-            entidade="Requisição",
-            detalhes=f"Operação de negócio concluída com HTTP {response.status_code}.",
-            metodo=request.method,
-            caminho=request.path[:255],
-            endereco_ip=ip,
-            user_agent=request.META.get("HTTP_USER_AGENT", "")[:255],
-            status_http=response.status_code,
-        )
+        try:
+            RegistroAuditoria.objects.create(
+                usuario=usuario,
+                acao=f"{request.method} {request.path}"[:100],
+                entidade="Requisição",
+                detalhes=f"Operação de negócio concluída com HTTP {response.status_code}.",
+                metodo=request.method,
+                caminho=request.path[:255],
+                endereco_ip=ip,
+                user_agent=request.META.get("HTTP_USER_AGENT", "")[:255],
+                status_http=response.status_code,
+            )
+        except (ProgrammingError, OperationalError):
+            logger.exception(
+                "Falha ao registrar auditoria de requisição. Verifique migrações pendentes."
+            )
         return response
