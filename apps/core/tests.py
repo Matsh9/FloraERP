@@ -42,10 +42,10 @@ class FloraTests(TestCase):
   self.p.estoque=Decimal("2")
   self.p.save(update_fields=["estoque"])
   Lote.objects.filter(produto=self.p).update(data_validade=timezone.localdate()+timedelta(days=30))
-  self.assertContains(self.client.get(reverse("dashboard")),"Alertas: 2")
+  self.assertContains(self.client.get(reverse("dashboard")),"Alertas de estoque: 2")
  def test_login_page_does_not_show_inventory_alert_count(self):
   response=TestClient().get(reverse("login"))
-  self.assertNotContains(response,"Alertas:")
+  self.assertNotContains(response,"Alertas de estoque:")
  def test_sale_deducts_stock_and_records_price(self):
   order=Pedido.objects.create(atendente=self.user,cliente=self.c)
   concluir_pedido(order,[{"produto_id":self.p.pk,"quantidade":"2"}],"pix",Decimal("5"),self.user)
