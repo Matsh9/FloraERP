@@ -1,47 +1,59 @@
 {% extends "base.html" %}
 {% block title %}Dashboard · FloraERP{% endblock %}
 {% block content %}
-<div class="page-heading"><div><p class="eyebrow">VISÃO GERAL</p><h1>Bom dia, {{ user.first_name|default:user.username }} <span>✿</span></h1><p class="muted">Aqui está o resumo da sua floricultura.</p></div><a class="btn primary" href="{% url 'vendas_pdv' %}">＋ Nova venda</a></div>
-
-<div class="stats-grid">
-{% if is_admin %}
-<article class="stat-card"><span>Vendas de hoje</span><strong>R$ {{ vendas_hoje|floatformat:2 }}</strong><small>Valor vendido</small></article>
-<article class="stat-card"><span>Pedidos hoje</span><strong>{{ pedidos_hoje }}</strong><small>Vendas concluídas</small></article>
-<article class="stat-card"><span>Vendas do mês</span><strong>R$ {{ vendas_mes|floatformat:2 }}</strong><small>Desde o início do mês</small></article>
-<article class="stat-card"><span>Ticket médio do mês</span><strong>R$ {{ ticket_medio_mes|floatformat:2 }}</strong><small>Pedidos concluídos</small></article>
-{% endif %}
-<article class="stat-card"><span>Produtos ativos</span><strong>{{ produtos_ativos }}</strong><small>Itens no catálogo</small></article>
-<article class="stat-card"><span>Produtos no mínimo ou abaixo</span><strong>{{ produtos_abaixo_minimo }}</strong><small>Estoque para atenção</small></article>
-<article class="stat-card"><span>Lotes vencidos ou próximos</span><strong>{{ lotes_alerta }}</strong><small>Vencidos ou em até 30 dias</small></article>
-<article class="stat-card"><span>Entregas pendentes</span><strong>{{ entregas_pendentes }}</strong><small>Aguardando saída para rota</small></article>
-<article class="stat-card"><span>Entregas em rota</span><strong>{{ entregas_em_rota }}</strong><small>Em andamento</small></article>
+{% now "G" as hora %}
+<div class="page-heading">
+  <div>
+    <h1>{% if hora|add:"0" < 12 %}Bom dia{% elif hora|add:"0" < 18 %}Boa tarde{% else %}Boa noite{% endif %}, {{ user.first_name|default:user.username }}</h1>
+    <p class="muted">Aqui está o resumo da sua floricultura.</p>
+  </div>
+  <a class="btn primary" href="{% url 'vendas_pdv' %}"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Nova venda</a>
 </div>
 
+{% if is_admin %}
+<section class="stats-grid" aria-label="Vendas">
+  <article class="stat-card tone-green"><span>Vendas de hoje</span><span class="stat-icon" aria-hidden="true"><svg class="icon"><use href="#i-trending-up"/></svg></span><strong>R$ {{ vendas_hoje|floatformat:"2g" }}</strong><small>Valor vendido</small></article>
+  <article class="stat-card tone-green"><span>Pedidos hoje</span><span class="stat-icon" aria-hidden="true"><svg class="icon"><use href="#i-receipt"/></svg></span><strong>{{ pedidos_hoje }}</strong><small>Vendas concluídas</small></article>
+  <article class="stat-card tone-green"><span>Vendas do mês</span><span class="stat-icon" aria-hidden="true"><svg class="icon"><use href="#i-calendar"/></svg></span><strong>R$ {{ vendas_mes|floatformat:"2g" }}</strong><small>Desde o início do mês</small></article>
+  <article class="stat-card tone-green"><span>Ticket médio do mês</span><span class="stat-icon" aria-hidden="true"><svg class="icon"><use href="#i-tag"/></svg></span><strong>R$ {{ ticket_medio_mes|floatformat:"2g" }}</strong><small>Pedidos concluídos</small></article>
+</section>
+{% endif %}
+
+<section class="stats-grid cols-5" aria-label="Estoque e entregas">
+  <article class="stat-card"><span>Produtos ativos</span><span class="stat-icon" aria-hidden="true"><svg class="icon"><use href="#i-sprout"/></svg></span><strong>{{ produtos_ativos }}</strong><small>Itens no catálogo</small></article>
+  <article class="stat-card tone-amber"><span>Produtos no mínimo ou abaixo</span><span class="stat-icon" aria-hidden="true"><svg class="icon"><use href="#i-archive"/></svg></span><strong>{{ produtos_abaixo_minimo }}</strong><small>Estoque para atenção</small></article>
+  <article class="stat-card tone-red"><span>Lotes vencidos ou próximos</span><span class="stat-icon" aria-hidden="true"><svg class="icon"><use href="#i-clock"/></svg></span><strong>{{ lotes_alerta }}</strong><small>Vencidos ou em até 30 dias</small></article>
+  <article class="stat-card tone-slate"><span>Entregas pendentes</span><span class="stat-icon" aria-hidden="true"><svg class="icon"><use href="#i-calendar"/></svg></span><strong>{{ entregas_pendentes }}</strong><small>Aguardando saída para rota</small></article>
+  <article class="stat-card tone-slate"><span>Entregas em rota</span><span class="stat-icon" aria-hidden="true"><svg class="icon"><use href="#i-truck"/></svg></span><strong>{{ entregas_em_rota }}</strong><small>Em andamento</small></article>
+</section>
+
 <div class="content-grid">
-<article class="panel">
-<div class="panel-heading"><h2>Pedidos por status</h2><a href="{% url 'vendas_historico' %}" class="text-link">Ver pedidos →</a></div>
-{% for item in pedidos_por_status %}<div class="alert-row"><span class="alert-icon green">•</span><div><strong>{{ item.nome }}</strong></div><b>{{ item.total }}</b></div>{% endfor %}
+<article class="panel{% if not is_admin %} half{% endif %}">
+  <div class="panel-heading"><h2>Pedidos por status</h2><a href="{% url 'vendas_historico' %}" class="text-link link-arrow">Ver pedidos<svg class="icon sm" aria-hidden="true"><use href="#i-chevron-right"/></svg></a></div>
+  {% for item in pedidos_por_status %}<div class="alert-row"><span class="alert-icon" aria-hidden="true"><svg class="icon"><use href="#i-receipt"/></svg></span><div><strong>{{ item.nome }}</strong></div><b>{{ item.total }}</b></div>
+  {% empty %}<div class="empty-state">Nenhum pedido registrado ainda.<br><a class="text-link" href="{% url 'vendas_pdv' %}">Abrir a frente de caixa</a></div>
+  {% endfor %}
 </article>
 
 {% if is_admin %}
 <article class="panel">
-<div class="panel-heading"><h2>Top 5 produtos do mês</h2></div>
-{% for item in top_produtos %}
-<div class="rank-row"><span class="rank">{{ forloop.counter|stringformat:"02d" }}</span><div><span>{{ item.nome_item }}</span><div role="img" aria-label="Quantidade {{ item.quantidade|floatformat:'-2' }}" style="width: {{ item.percentual }}%; height: 8px; margin-top: 8px; background: var(--forest); border-radius: 6px;"></div></div><strong>{{ item.quantidade|floatformat:"-2" }}</strong></div>
-{% empty %}<div class="empty-state">As vendas concluídas do mês aparecerão aqui.</div>
-{% endfor %}
+  <div class="panel-heading"><h2>Top 5 produtos do mês</h2></div>
+  {% for item in top_produtos %}
+  <div class="rank-row"><span class="rank">{{ forloop.counter|stringformat:"02d" }}</span><div><span>{{ item.nome_item }}</span><div class="bar" role="img" aria-label="Quantidade {{ item.quantidade|floatformat:'-2' }}" style="--w: {{ item.percentual }}%"></div></div><strong>{{ item.quantidade|floatformat:"-2" }}</strong></div>
+  {% empty %}<div class="empty-state">As vendas concluídas do mês aparecerão aqui.<br><a class="text-link" href="{% url 'vendas_pdv' %}">Registrar uma venda</a></div>
+  {% endfor %}
 </article>
 {% endif %}
 
-<article class="panel">
-<div class="panel-heading"><h2>Estoque para atenção</h2><a href="{% url 'estoque_alertas' %}" class="text-link">Ver alertas →</a></div>
-<div class="alert-row"><span class="alert-icon amber">!</span><div><strong>Produtos no mínimo ou abaixo</strong><small>Estoque mínimo atingido</small></div><b>{{ produtos_abaixo_minimo }}</b></div>
-<div class="alert-row"><span class="alert-icon red">×</span><div><strong>Lotes vencidos ou próximos</strong><small>Vencidos ou nos próximos 30 dias</small></div><b>{{ lotes_alerta }}</b></div>
-<div class="alert-row"><span class="alert-icon amber">!</span><div><strong>Produtos sem estoque</strong><small>Estoque zerado</small></div><b>{{ produtos_sem_estoque }}</b></div>
+<article class="panel{% if not is_admin %} half{% endif %}">
+  <div class="panel-heading"><h2>Estoque para atenção</h2><a href="{% url 'estoque_alertas' %}" class="text-link link-arrow">Ver alertas<svg class="icon sm" aria-hidden="true"><use href="#i-chevron-right"/></svg></a></div>
+  <div class="alert-row"><span class="alert-icon amber" aria-hidden="true"><svg class="icon"><use href="#i-archive"/></svg></span><div><strong>Produtos no mínimo ou abaixo</strong><small>Estoque mínimo atingido</small></div><b>{{ produtos_abaixo_minimo }}</b></div>
+  <div class="alert-row"><span class="alert-icon red" aria-hidden="true"><svg class="icon"><use href="#i-clock"/></svg></span><div><strong>Lotes vencidos ou próximos</strong><small>Vencidos ou nos próximos 30 dias</small></div><b>{{ lotes_alerta }}</b></div>
+  <div class="alert-row"><span class="alert-icon amber" aria-hidden="true"><svg class="icon"><use href="#i-package"/></svg></span><div><strong>Produtos sem estoque</strong><small>Estoque zerado</small></div><b>{{ produtos_sem_estoque }}</b></div>
 </article>
 
 {% if is_admin %}
-<article class="panel wide"><div class="panel-heading"><h2>Vendas recentes</h2><a href="{% url 'vendas_historico' %}" class="text-link">Histórico completo →</a></div><div class="table-wrap"><table><thead><tr><th>Pedido</th><th>Cliente</th><th>Data</th><th>Status</th><th>Total</th></tr></thead><tbody>{% for p in ultimas %}<tr><td><a class="text-link" href="{% url 'venda_detalhe' p.pk %}">#{{ p.numero|stringformat:".8s" }}</a></td><td>{{ p.cliente|default:"Consumidor final" }}</td><td>{{ p.criado_em|date:"d/m/Y H:i" }}</td><td><span class="tag {{ p.status }}">{{ p.get_status_display }}</span></td><td>R$ {{ p.total|floatformat:2 }}</td></tr>{% empty %}<tr><td colspan="5" class="empty-state">Nenhuma venda registrada ainda.</td></tr>{% endfor %}</tbody></table></div></article>
+<article class="panel full"><div class="panel-heading"><h2>Vendas recentes</h2><a href="{% url 'vendas_historico' %}" class="text-link link-arrow">Histórico completo<svg class="icon sm" aria-hidden="true"><use href="#i-chevron-right"/></svg></a></div><div class="table-wrap"><table><thead><tr><th>Pedido</th><th>Cliente</th><th>Data</th><th>Status</th><th class="num">Total</th></tr></thead><tbody>{% for p in ultimas %}<tr><td><a class="text-link" href="{% url 'venda_detalhe' p.pk %}">#{{ p.numero|stringformat:".8s" }}</a></td><td>{{ p.cliente|default:"Consumidor final" }}</td><td>{{ p.criado_em|date:"d/m/Y H:i" }}</td><td><span class="tag {{ p.status }}">{{ p.get_status_display }}</span></td><td class="num">R$ {{ p.total|floatformat:"2g" }}</td></tr>{% empty %}<tr><td colspan="5" class="empty-state">Nenhuma venda registrada ainda.<br><a class="text-link" href="{% url 'vendas_pdv' %}">Abrir a frente de caixa</a></td></tr>{% endfor %}</tbody></table></div></article>
 {% endif %}
 </div>
 {% endblock %}

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Relatórios · FloraERP{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <h1>Relatórios gerenciais</h1>
+    <p class="muted">Indicadores calculados a partir dos registros do sistema.</p>
+  </div>
+  <a class="btn secondary" href="{% url 'relatorios_index' %}?inicio={{ inicio }}&fim={{ fim }}&formato=csv"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Exportar CSV</a>
+</div>
+
+<div class="panel"><form class="filter-bar" method="get"><label>De <input type="date" name="inicio" value="{{ inicio }}"></label><label>Até <input type="date" name="fim" value="{{ fim }}"></label><button class="btn secondary">Aplicar período</button></form></div>
+
+<section class="stats-grid" aria-label="Vendas no período">
+  <article class="stat-card tone-green"><span>Total vendido</span><span class="stat-icon" aria-hidden="true"><svg class="icon"><use href="#i-trending-up"/></svg></span><strong>R$ {{ total_vendido|floatformat:"2g" }}</strong><small>No período selecionado</small></article>
+  <article class="stat-card tone-green"><span>Número de pedidos</span><span class="stat-icon" aria-hidden="true"><svg class="icon"><use href="#i-receipt"/></svg></span><strong>{{ quantidade_pedidos }}</strong><small>Vendas concluídas</small></article>
+  <article class="stat-card tone-green"><span>Ticket médio</span><span class="stat-icon" aria-hidden="true"><svg class="icon"><use href="#i-tag"/></svg></span><strong>R$ {{ ticket_medio|floatformat:"2g" }}</strong><small>Total dividido pelos pedidos</small></article>
+</section>
+
+<section class="content-grid">
+<article class="panel half"><h2>Produtos mais vendidos por quantidade</h2><div class="table-wrap"><table><thead><tr><th>Produto</th><th class="num">Quantidade</th><th class="num">Valor</th></tr></thead><tbody>
+{% for linha in produtos_quantidade %}<tr><td>{{ linha.nome_item }}</td><td class="num">{{ linha.quantidade|floatformat:"-2" }}</td><td class="num">R$ {{ linha.valor|floatformat:"2g" }}</td></tr>{% empty %}<tr><td colspan="3" class="empty-state">Sem vendas no período.<br><a class="text-link" href="{% url 'vendas_pdv' %}">Abrir a frente de caixa</a></td></tr>{% endfor %}
+</tbody></table></div></article>
+<article class="panel half"><h2>Produtos mais vendidos por valor</h2><div class="table-wrap"><table><thead><tr><th>Produto</th><th class="num">Quantidade</th><th class="num">Valor</th></tr></thead><tbody>
+{% for linha in produtos_valor %}<tr><td>{{ linha.nome_item }}</td><td class="num">{{ linha.quantidade|floatformat:"-2" }}</td><td class="num">R$ {{ linha.valor|floatformat:"2g" }}</td></tr>{% empty %}<tr><td colspan="3" class="empty-state">Sem vendas no período.<br><a class="text-link" href="{% url 'vendas_pdv' %}">Abrir a frente de caixa</a></td></tr>{% endfor %}
+</tbody></table></div></article>
+
+<article class="panel half"><h2>Totais por forma de pagamento</h2><div class="table-wrap"><table><thead><tr><th>Forma de pagamento</th><th class="num">Pagamentos</th><th class="num">Total</th></tr></thead><tbody>
+{% for linha in pagamentos %}<tr><td>{{ linha.forma_nome }}</td><td class="num">{{ linha.pagamentos }}</td><td class="num">R$ {{ linha.total|floatformat:"2g" }}</td></tr>{% empty %}<tr><td colspan="3" class="empty-state">Sem pagamentos no período.<br><a class="text-link" href="{% url 'vendas_historico' %}">Ver histórico de vendas</a></td></tr>{% endfor %}
+</tbody></table></div></article>
+<article class="panel half"><h2>Compras recebidas no período</h2><div class="table-wrap"><table><thead><tr><th>Fornecedor</th><th class="num">Compras</th><th class="num">Total</th></tr></thead><tbody>
+{% for linha in compras_fornecedor %}<tr><td>{{ linha.compra__fornecedor__razao_social }}</td><td class="num">{{ linha.compras }}</td><td class="num">R$ {{ linha.total|floatformat:"2g" }}</td></tr>{% empty %}<tr><td colspan="3" class="empty-state">Sem compras recebidas no período.<br><a class="text-link" href="{% url 'compras_lista' %}">Ver compras</a></td></tr>{% endfor %}
+</tbody></table></div></article>
+
+<article class="panel full">
+<h2>Estoque</h2>
+<p class="muted">Valor total em estoque a custo</p>
+<p class="figure">R$ {{ valor_estoque_custo|floatformat:"2g" }}</p>
+<h3>Produtos abaixo ou no estoque mínimo</h3>
+<div class="table-wrap"><table><thead><tr><th>Produto</th><th>SKU</th><th class="num">Estoque</th><th class="num">Mínimo</th></tr></thead><tbody>
+{% for produto in estoque_baixo %}<tr><td>{{ produto.nome }}</td><td>{{ produto.sku }}</td><td class="num">{{ produto.estoque|floatformat:"-2" }}</td><td class="num">{{ produto.estoque_minimo|floatformat:"-2" }}</td></tr>{% empty %}<tr><td colspan="4" class="empty-state">Nenhum produto abaixo do mínimo.<br><a class="text-link" href="{% url 'estoque_alertas' %}">Ver alertas de estoque</a></td></tr>{% endfor %}
+</tbody></table></div>
+</article>
+</section>
+{% endblock %}
