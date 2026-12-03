@@ -241,6 +241,18 @@ class PagamentoManagementTests(TestCase):
 
         self.assertFalse(pedido.itens.exists())
 
+    def test_concluir_pedido_misto_sem_lista_pagamentos_levanta_erro(self):
+        pedido = Pedido.objects.create(atendente=self.user)
+
+        with self.assertRaises(ValidationError):
+            concluir_pedido(
+                pedido,
+                [{"produto_id": self.produto.pk, "quantidade": Decimal("1")}],
+                "misto",
+                Decimal("0"),
+                self.user,
+            )
+
 
 class PedidoStatusHistoryTests(TestCase):
     def setUp(self):

@@ -90,7 +90,7 @@ def get_report_data(inicio, fim):
     ).values("forma").annotate(total=Sum("valor"), pagamentos=Count("pk")).order_by("forma")
     nomes_pagamento = dict(Pagamento.FORMA_CHOICES)
     pagamentos = [
-        {**linha, "forma_nome": nomes_pagamento[linha["forma"]]}
+        {**linha, "forma_nome": nomes_pagamento.get(linha["forma"], linha["forma"])}
         for linha in pagamentos
     ]
 
