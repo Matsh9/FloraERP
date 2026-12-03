@@ -4,3 +4,4 @@ psycopg[binary]>=3.2
 python-dotenv>=1.0
 dj-database-url
 gunicorn>=23.0; platform_system != "Windows"
+whitenoise>=6.7

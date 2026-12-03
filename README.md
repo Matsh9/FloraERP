@@ -92,7 +92,7 @@ Configure as variáveis de ambiente:
 
 - `DJANGO_SECRET_KEY`: segredo longo, aleatório e exclusivo do ambiente.
 - `DJANGO_DEBUG=False`.
-- `DJANGO_ALLOWED_HOSTS`: hosts permitidos, separados por vírgula e sem esquema ou caminho.
+- `DJANGO_ALLOWED_HOSTS`: deve ser definida em produção com os hosts permitidos, separados por vírgula e sem esquema ou caminho.
 - `DJANGO_CSRF_TRUSTED_ORIGINS`: origens confiáveis separadas por vírgula, incluindo `https://` quando aplicável.
 - `DATABASE_URL`: URL do banco de produção. Se omitida, o sistema usa SQLite local.
 

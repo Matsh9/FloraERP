@@ -11,7 +11,7 @@ if not DEBUG and SECRET_KEY in {"dev-only-change-this-key-before-production", "r
 
 _hosts_env = os.getenv("DJANGO_ALLOWED_HOSTS", "")
 ALLOWED_HOSTS = [host.strip() for host in _hosts_env.split(",") if host.strip()] or [
-    "127.0.0.1", "localhost", "flora-erp-omega.vercel.app",
+    "127.0.0.1", "localhost",
 ]
 _csrf_env = os.getenv("DJANGO_CSRF_TRUSTED_ORIGINS", "")
 CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in _csrf_env.split(",") if origin.strip()]
@@ -23,6 +23,7 @@ INSTALLED_APPS = [
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -59,6 +60,10 @@ USE_TZ=True
 STATIC_URL="static/"
 STATICFILES_DIRS=[BASE_DIR/"static"]
 STATIC_ROOT=BASE_DIR/"staticfiles"
+STORAGES={
+    "default":{"BACKEND":"django.core.files.storage.FileSystemStorage"},
+    "staticfiles":{"BACKEND":"whitenoise.storage.CompressedStaticFilesStorage"},
+}
 MEDIA_URL="media/"
 MEDIA_ROOT=BASE_DIR/"media"
 DEFAULT_AUTO_FIELD="django.db.models.BigAutoField"
