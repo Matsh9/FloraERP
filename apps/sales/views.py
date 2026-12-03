@@ -34,8 +34,11 @@ def pdv(request):
    if "pedido" in locals() and pedido.pk and pedido.status=="aberto": pedido.delete()
    messages.error(request,e.message if hasattr(e,"message") else str(e))
  produtos=Produto.objects.filter(
-  ativo=True, estoque__gt=0, lotes__quantidade_disponivel__gt=0
- ).filter(Q(lotes__data_validade__isnull=True)|Q(lotes__data_validade__gte=timezone.localdate())).select_related("categoria").distinct()
+    ativo=True, estoque__gt=0
+ ).filter(
+    Q(lotes__quantidade_disponivel__gt=0)
+    & (Q(lotes__data_validade__isnull=True) | Q(lotes__data_validade__gte=timezone.localdate()))
+ ).select_related("categoria").distinct()
  from apps.customers.models import Cliente
  return render(request,"sales/pdv.html",{"produtos":produtos,"clientes":Cliente.objects.filter(ativo=True),"kits":Kit.objects.filter(ativo=True).prefetch_related("componentes")})
 @login_required

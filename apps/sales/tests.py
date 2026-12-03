@@ -450,3 +450,46 @@ class PedidoCancellationTests(TestCase):
         self.assertEqual(pedido.status, "concluido")
         self.assertFalse(pedido.pagamentos.filter(estornado_em__isnull=False).exists())
         self.assertFalse(RegistroAuditoria.objects.filter(entidade_id=str(pedido.pk), acao="Pedido cancelado").exists())
+
+
+class PdvFiltroLotesTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="pdv-user", password="senha123")
+        self.client.force_login(self.user)
+        self.categoria = Categoria.objects.create(nome="PDV", slug="pdv")
+
+    def test_pdv_nao_lista_produto_com_saldo_apenas_em_lote_vencido(self):
+        produto = Produto.objects.create(
+            nome="Produto com lote inválido",
+            sku="PDV-INV-001",
+            categoria=self.categoria,
+            preco_venda=Decimal("20.00"),
+            estoque=Decimal("5"),
+            ativo=True,
+        )
+        hoje = timezone.localdate()
+        Lote.objects.create(
+            produto=produto,
+            codigo="PDV-LOTE-VENC",
+            quantidade_inicial=Decimal("5"),
+            quantidade_disponivel=Decimal("5"),
+            data_entrada=hoje - timedelta(days=30),
+            data_validade=hoje - timedelta(days=1),
+            custo_unitario=Decimal("5.00"),
+            legado=True,
+        )
+        Lote.objects.create(
+            produto=produto,
+            codigo="PDV-LOTE-VALIDO-ZERO",
+            quantidade_inicial=Decimal("1"),
+            quantidade_disponivel=Decimal("0"),
+            data_entrada=hoje - timedelta(days=5),
+            data_validade=hoje + timedelta(days=30),
+            custo_unitario=Decimal("5.00"),
+            legado=True,
+        )
+
+        response = self.client.get(reverse("vendas_pdv"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn(produto, list(response.context["produtos"]))
