@@ -207,6 +207,40 @@ class PagamentoManagementTests(TestCase):
         historico = pedido.historicos_status.get()
         self.assertEqual((historico.status_anterior, historico.status_novo), ("aberto", "concluido"))
 
+    def test_concluir_pedido_com_total_zero_nao_exige_pagamento(self):
+        pedido = Pedido.objects.create(atendente=self.user)
+
+        concluir_pedido(
+            pedido,
+            [{"produto_id": self.produto.pk, "quantidade": Decimal("1")}],
+            "pix",
+            Decimal("50.00"),
+            self.user,
+        )
+
+        pedido.refresh_from_db()
+        self.produto.refresh_from_db()
+        self.assertEqual(pedido.total, Decimal("0.00"))
+        self.assertEqual(pedido.status, "concluido")
+        self.assertEqual(pedido.forma_pagamento, "")
+        self.assertFalse(pedido.pagamentos.exists())
+        self.assertEqual(self.produto.estoque, Decimal("9"))
+
+    def test_concluir_pedido_com_total_zero_rejeita_pagamento_positivo(self):
+        pedido = Pedido.objects.create(atendente=self.user)
+
+        with self.assertRaises(ValidationError):
+            concluir_pedido(
+                pedido,
+                [{"produto_id": self.produto.pk, "quantidade": Decimal("1")}],
+                "pix",
+                Decimal("50.00"),
+                self.user,
+                pagamentos=[{"forma": "pix", "valor": Decimal("0.01")}],
+            )
+
+        self.assertFalse(pedido.itens.exists())
+
 
 class PedidoStatusHistoryTests(TestCase):
     def setUp(self):

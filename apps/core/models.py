@@ -1,6 +1,8 @@
 from django.conf import settings
 from django.db import models
 
+from apps.core.audit_context import evento_auditoria_na_requisicao
+
 
 class RegistroAuditoria(models.Model):
     """Registro append-only das operações relevantes realizadas no ERP."""
@@ -23,6 +25,12 @@ class RegistroAuditoria(models.Model):
         ordering = ["-criado_em", "-pk"]
         verbose_name = "registro de auditoria"
         verbose_name_plural = "registros de auditoria"
+
+    def save(self, *args, **kwargs):
+        criando = self._state.adding
+        super().save(*args, **kwargs)
+        if criando:
+            evento_auditoria_na_requisicao.set(True)
 
     def __str__(self):
         return f"{self.acao} — {self.criado_em:%d/%m/%Y %H:%M}"

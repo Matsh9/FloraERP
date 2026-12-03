@@ -1,7 +1,7 @@
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_ipv46_address
-from django.utils import timezone
 
+from apps.core.audit_context import evento_auditoria_na_requisicao
 from apps.core.models import RegistroAuditoria
 
 
@@ -14,10 +14,14 @@ class AuditoriaRequisicaoMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        inicio = timezone.now()
+        token = evento_auditoria_na_requisicao.set(False)
         usuario_antes = getattr(request, "user", None)
         usuario_antes_autenticado = bool(usuario_antes and usuario_antes.is_authenticated)
-        response = self.get_response(request)
+        try:
+            response = self.get_response(request)
+        finally:
+            evento_detalhado_registrado = evento_auditoria_na_requisicao.get()
+            evento_auditoria_na_requisicao.reset(token)
 
         if request.method not in self.METODOS_MUTAVEIS or response.status_code >= 400:
             return response
@@ -38,8 +42,8 @@ class AuditoriaRequisicaoMiddleware:
         ):
             return response
 
-        # Se a view/serviço gravou evento detalhado, não cria um genérico duplicado.
-        if RegistroAuditoria.objects.filter(usuario=usuario, criado_em__gte=inicio).exists():
+        # Se esta requisição gravou evento detalhado, não cria um genérico duplicado.
+        if evento_detalhado_registrado:
             return response
 
         ip = request.META.get("REMOTE_ADDR") or None

@@ -1,14 +1,17 @@
+from contextvars import Context
 from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.test import TestCase
+from django.http import HttpResponse
+from django.test import RequestFactory, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.catalog.models import Categoria, Produto
 from apps.core.models import RegistroAuditoria
+from apps.core.middleware import AuditoriaRequisicaoMiddleware
 from apps.inventory.models import Lote
 from apps.purchases.models import Compra, ItemCompra
 from apps.purchases.services import receber_compra
@@ -118,4 +121,60 @@ class AuditoriaAcessoTests(TestCase):
         self.client.force_login(self.user)
         response = self.client.get(reverse("historico_auditoria"))
         self.assertEqual(response.status_code, 302)
+
+
+class AuditoriaRequisicaoMiddlewareTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="middleware-audit-user",
+            password="SenhaForte123!",
+        )
+
+    def test_evento_de_outra_requisicao_nao_suprime_auditoria_atual(self):
+        request = RequestFactory().post("/operacao/")
+        request.user = self.user
+
+        def responder(requisicao):
+            Context().run(
+                lambda: RegistroAuditoria.objects.create(
+                    usuario=self.user,
+                    acao="Evento de requisição concorrente",
+                    entidade="Teste",
+                )
+            )
+            requisicao._audit_success = True
+            return HttpResponse(status=302)
+
+        middleware = AuditoriaRequisicaoMiddleware(responder)
+        middleware(request)
+
+        self.assertTrue(
+            RegistroAuditoria.objects.filter(
+                usuario=self.user,
+                entidade="Requisição",
+                caminho="/operacao/",
+                metodo="POST",
+            ).exists()
+        )
+
+    def test_evento_detalhado_nao_gera_duplicata(self):
+        request = RequestFactory().post("/operacao/")
+        request.user = self.user
+
+        def responder(requisicao):
+            RegistroAuditoria.objects.create(
+                usuario=self.user,
+                acao="Evento detalhado",
+                entidade="Teste",
+            )
+            requisicao._audit_success = True
+            return HttpResponse(status=302)
+
+        middleware = AuditoriaRequisicaoMiddleware(responder)
+        middleware(request)
+
+        self.assertEqual(RegistroAuditoria.objects.count(), 1)
+        self.assertFalse(
+            RegistroAuditoria.objects.filter(entidade="Requisição").exists()
+        )
 

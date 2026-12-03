@@ -133,15 +133,21 @@ def concluir_pedido(pedido, linhas, forma_pagamento, desconto, usuario, pagament
     if desconto>total: raise ValidationError("O desconto não pode superar o subtotal.")
     pedido.subtotal=total; pedido.desconto=desconto; pedido.total=total-desconto
     pagamentos = _normalizar_pagamentos(forma_pagamento, pagamentos)
-    if not pagamentos: raise ValidationError("Informe ao menos uma forma de pagamento.")
+    if not pagamentos and pedido.total != 0:
+        raise ValidationError("Informe ao menos uma forma de pagamento.")
 
     valor_recebido=Decimal("0")
     lista_pagamentos=[]
     for item in pagamentos:
         metodo = item.get("forma") or forma_pagamento
-        valor = _decimal_seguro(item.get("valor", pedido.total), "Valor do pagamento", minimo=Decimal("0.01"), max_digits=12)
+        minimo_pagamento = Decimal("0") if pedido.total == 0 else Decimal("0.01")
+        valor = _decimal_seguro(item.get("valor", pedido.total), "Valor do pagamento", minimo=minimo_pagamento, max_digits=12)
         if metodo not in dict(Pedido.PAGAMENTOS):
             raise ValidationError("Forma de pagamento inválida.")
+        if pedido.total == 0:
+            if valor != 0:
+                raise ValidationError("Uma venda com total zero não pode receber pagamento.")
+            continue
         if valor<=0: raise ValidationError("Valor do pagamento deve ser maior que zero.")
         valor_recebido += valor
         lista_pagamentos.append({"forma": metodo, "valor": valor, "referencia": item.get("referencia","")})
@@ -149,7 +155,9 @@ def concluir_pedido(pedido, linhas, forma_pagamento, desconto, usuario, pagament
     if abs(valor_recebido - pedido.total) > Decimal("0.01"):
         raise ValidationError("A soma dos pagamentos deve corresponder ao total da venda.")
 
-    pedido.forma_pagamento = "misto" if len(lista_pagamentos) > 1 or forma_pagamento == "misto" else forma_pagamento
+    pedido.forma_pagamento = (
+        "misto" if len(lista_pagamentos) > 1 or forma_pagamento == "misto" else forma_pagamento
+    ) if lista_pagamentos else ""
     pedido.concluido_em=timezone.now(); pedido.save()
     alterar_status_pedido(pedido, "concluido", usuario, "Venda concluída.")
 
