@@ -31,12 +31,12 @@ def pdv(request):
     try: cliente=Cliente.objects.filter(pk=cliente_id,ativo=True).first()
     except (ValueError,TypeError): cliente=None
     if cliente is None: raise ValidationError("Cliente inválido.")
-   pedido=Pedido.objects.create(atendente=request.user,cliente=cliente)
-   registrar_status_inicial(pedido,request.user)
-   concluir_pedido(pedido,linhas,request.POST.get("forma_pagamento"),Decimal(request.POST.get("desconto","0")),request.user)
+   with transaction.atomic():
+    pedido=Pedido.objects.create(atendente=request.user,cliente=cliente)
+    registrar_status_inicial(pedido,request.user)
+    concluir_pedido(pedido,linhas,request.POST.get("forma_pagamento"),Decimal(request.POST.get("desconto","0")),request.user)
    marcar_atividade(request); messages.success(request,f"Venda {str(pedido.numero)[:8]} concluída."); return redirect("venda_detalhe",pk=pedido.pk)
   except (ValueError,InvalidOperation,ValidationError,Produto.DoesNotExist,Kit.DoesNotExist) as e:
-   if "pedido" in locals() and pedido.pk and pedido.status=="aberto": pedido.delete()
    messages.error(request,e.message if hasattr(e,"message") else str(e))
  produtos=Produto.objects.filter(
     ativo=True, estoque__gt=0
