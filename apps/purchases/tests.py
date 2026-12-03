@@ -135,6 +135,21 @@ class ComprasTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(Compra.objects.exists())
 
+    def test_rejeita_item_com_validade_anterior_a_hoje_na_criacao(self):
+        self.client.force_login(self.admin)
+        data = self.formset_data([{
+            "produto": self.produto.pk,
+            "quantidade": "2",
+            "custo_unitario": "3.50",
+            "codigo_lote": "LOTE-VENCIDO",
+            "data_validade": timezone.localdate() - timedelta(days=1),
+        }])
+
+        response = self.client.post(reverse("compra_criar"), data)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Compra.objects.exists())
+
     def test_receber_cria_lotes_movimentacoes_e_atualiza_estoque(self):
         compra = self.compra_com_itens([
             self.item(self.produto, "L-SAM", Decimal("3")),

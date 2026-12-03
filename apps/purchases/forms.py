@@ -1,5 +1,6 @@
 from django import forms
 from django.forms import BaseInlineFormSet, inlineformset_factory
+from django.utils import timezone
 
 from apps.catalog.models import Produto
 from apps.suppliers.models import Fornecedor
@@ -27,6 +28,12 @@ class ItemCompraForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["produto"].queryset = Produto.objects.filter(ativo=True).order_by("nome")
+
+    def clean_data_validade(self):
+        data_validade = self.cleaned_data.get("data_validade")
+        if data_validade and data_validade < timezone.localdate():
+            raise forms.ValidationError("A validade não pode ser anterior a hoje.")
+        return data_validade
 
 
 class BaseItemFormSet(BaseInlineFormSet):
