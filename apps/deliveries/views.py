@@ -6,6 +6,7 @@ from django.db.models import Q, CharField
 from django.db.models.functions import Cast
 from django.shortcuts import render,redirect,get_object_or_404
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from apps.core.models import RegistroAuditoria
 from apps.core.audit import marcar_atividade
 from .models import Entrega
@@ -17,8 +18,12 @@ def lista(request):
  qs=Entrega.objects.select_related("pedido","cliente").all()
  status=request.GET.get("status","")
  if status in dict(Entrega.STATUS): qs=qs.filter(status=status)
- if request.GET.get("inicio"): qs=qs.filter(data_entrega__gte=request.GET["inicio"])
- if request.GET.get("fim"): qs=qs.filter(data_entrega__lte=request.GET["fim"])
+ inicio_raw=request.GET.get("inicio")
+ fim_raw=request.GET.get("fim")
+ inicio=parse_date(inicio_raw) if inicio_raw else None
+ fim=parse_date(fim_raw) if fim_raw else None
+ if inicio is not None: qs=qs.filter(data_entrega__gte=inicio)
+ if fim is not None: qs=qs.filter(data_entrega__lte=fim)
  termo=request.GET.get("q","").strip()
  if termo:
   termo_numero=termo.replace("-","").lstrip("#")

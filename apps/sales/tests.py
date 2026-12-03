@@ -285,6 +285,16 @@ class PedidoStatusHistoryTests(TestCase):
         self.assertContains(response, "Aberto → Concluído")
         self.assertContains(response, self.user.username)
 
+    def test_historico_ignora_data_inicio_invalida(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("vendas_historico"), {"inicio": "abc"})
+        self.assertEqual(response.status_code, 200)
+
+    def test_entregas_lista_ignora_data_inicio_invalida(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("entregas_lista"), {"inicio": "abc"})
+        self.assertEqual(response.status_code, 200)
+
 
 class PedidoCancellationTests(TestCase):
     def setUp(self):

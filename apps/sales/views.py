@@ -9,6 +9,7 @@ from django.db.models import Q
 from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import render,redirect,get_object_or_404
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from django.utils.http import urlencode
 from apps.catalog.models import FichaBotanica,Produto,Kit
 from apps.core.models import RegistroAuditoria
@@ -42,9 +43,14 @@ def historico(request):
  qs=Pedido.objects.select_related("cliente","atendente").all()
  status=request.GET.get("status","")
  if status: qs=qs.filter(status=status)
- inicio=request.GET.get("inicio"); fim=request.GET.get("fim")
- if inicio: qs=qs.filter(criado_em__date__gte=inicio)
- if fim: qs=qs.filter(criado_em__date__lte=fim)
+ inicio_raw=request.GET.get("inicio")
+ fim_raw=request.GET.get("fim")
+ inicio=parse_date(inicio_raw) if inicio_raw else None
+ fim=parse_date(fim_raw) if fim_raw else None
+ if inicio is not None: qs=qs.filter(criado_em__date__gte=inicio)
+ if fim is not None: qs=qs.filter(criado_em__date__lte=fim)
+ inicio=inicio_raw
+ fim=fim_raw
  return render(request,"sales/historico.html",{"pedidos":qs,"status":status,"inicio":inicio,"fim":fim})
 @login_required
 def detalhe(request, pk):
