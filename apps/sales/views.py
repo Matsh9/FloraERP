@@ -26,7 +26,12 @@ def pdv(request):
    raw=request.POST.get("linhas","[]"); linhas=json.loads(raw)
    if not isinstance(linhas,list) or len(linhas)>100: raise ValidationError("Carrinho inválido.")
    cliente_id=request.POST.get("cliente") or None
-   pedido=Pedido.objects.create(atendente=request.user,cliente_id=cliente_id)
+   cliente=None
+   if cliente_id:
+    try: cliente=Cliente.objects.filter(pk=cliente_id,ativo=True).first()
+    except (ValueError,TypeError): cliente=None
+    if cliente is None: raise ValidationError("Cliente inválido.")
+   pedido=Pedido.objects.create(atendente=request.user,cliente=cliente)
    registrar_status_inicial(pedido,request.user)
    concluir_pedido(pedido,linhas,request.POST.get("forma_pagamento"),Decimal(request.POST.get("desconto","0")),request.user)
    marcar_atividade(request); messages.success(request,f"Venda {str(pedido.numero)[:8]} concluída."); return redirect("venda_detalhe",pk=pedido.pk)
@@ -39,7 +44,6 @@ def pdv(request):
     Q(lotes__quantidade_disponivel__gt=0)
     & (Q(lotes__data_validade__isnull=True) | Q(lotes__data_validade__gte=timezone.localdate()))
  ).select_related("categoria").distinct()
- from apps.customers.models import Cliente
  return render(request,"sales/pdv.html",{"produtos":produtos,"clientes":Cliente.objects.filter(ativo=True),"kits":Kit.objects.filter(ativo=True).prefetch_related("componentes")})
 @login_required
 def historico(request):
