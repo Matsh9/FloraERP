@@ -11,10 +11,12 @@ from apps.catalog.forms import ProdutoForm
 from apps.catalog.models import Categoria,Produto,Kit,ItemKit
 from apps.customers.models import Cliente
 from apps.inventory.forms import PerdaForm
-from apps.sales.models import ItemPedido,Pedido
+from apps.sales.models import ItemPedido,Pedido,Pagamento
 from apps.sales.services import concluir_pedido,cancelar_pedido
 from apps.inventory.models import PerdaEstoque,MovimentacaoEstoque,Lote
 from apps.deliveries.models import Entrega
+from apps.purchases.models import Compra
+from apps.suppliers.models import Fornecedor
 from django.utils import timezone
 from datetime import timedelta
 class FloraTests(TestCase):
@@ -174,3 +176,160 @@ class FloraTests(TestCase):
    response=self.client.get(reverse("dashboard"))
   self.assertEqual(response.status_code,200)
   self.assertLessEqual(len(queries),12, f"Dashboard used {len(queries)} queries.")
+
+
+class PesquisaGlobalTests(TestCase):
+    def setUp(self):
+        user_model = get_user_model()
+        self.admin = user_model.objects.create_superuser(
+            username="admin-pesquisa",
+            email="admin-pesquisa@example.com",
+            password="StrongPass123!",
+        )
+        self.admin.first_name = "Ana"
+        self.admin.last_name = "Pesquisa"
+        self.admin.save(update_fields=["first_name", "last_name"])
+        self.comum = user_model.objects.create_user(
+            username="comum-pesquisa",
+            password="StrongPass123!",
+        )
+        self.cliente = Cliente.objects.create(
+            nome="Cliente Busca Global",
+            telefone="11999999999",
+        )
+        self.pedido = Pedido.objects.create(
+            atendente=self.admin,
+            cliente=self.cliente,
+            status="concluido",
+            total=Decimal("100.00"),
+        )
+        self.pagamento = Pagamento.objects.create(
+            pedido=self.pedido,
+            forma="pix",
+            valor=Decimal("50.00"),
+            referencia="REF-BUSCA-123",
+        )
+        self.fornecedor = Fornecedor.objects.create(
+            razao_social="Fornecedor Busca Global Ltda",
+        )
+        self.compra = Compra.objects.create(
+            fornecedor=self.fornecedor,
+            numero_documento="NF-BUSCA-456",
+        )
+
+    def test_pesquisa_por_nome_de_cliente_encontra_venda(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.get(reverse("pesquisa_global"), {"q": "Cliente Busca"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(self.pedido, response.context["pedidos"])
+        self.assertIn(self.pagamento, response.context["pagamentos"])
+        self.assertContains(response, reverse("venda_detalhe", args=[self.pedido.pk]))
+        self.assertContains(response, self.pedido.numero.hex[:8])
+        self.assertContains(response, "Concluído")
+
+    def test_pesquisa_por_atendente_encontra_venda(self):
+        self.client.force_login(self.comum)
+
+        for termo in ("admin-pesquisa", "Ana", "Pesquisa"):
+            with self.subTest(termo=termo):
+                response = self.client.get(reverse("pesquisa_global"), {"q": termo})
+                self.assertIn(self.pedido, response.context["pedidos"])
+
+    def test_pesquisa_por_referencia_encontra_pagamento(self):
+        self.client.force_login(self.comum)
+
+        response = self.client.get(reverse("pesquisa_global"), {"q": "REF-BUSCA-123"})
+
+        self.assertIn(self.pagamento, response.context["pagamentos"])
+        self.assertContains(response, reverse("venda_comprovante", args=[self.pedido.pk]))
+
+    def test_pesquisa_por_valor_com_ponto_ou_virgula_encontra_pagamento(self):
+        self.client.force_login(self.admin)
+
+        for termo in ("50,00", "50.00"):
+            with self.subTest(termo=termo):
+                response = self.client.get(reverse("pesquisa_global"), {"q": termo})
+                self.assertEqual(
+                    [pagamento.pk for pagamento in response.context["pagamentos"]],
+                    [self.pagamento.pk],
+                )
+
+    def test_pesquisa_por_rotulo_da_forma_encontra_pagamento(self):
+        self.pagamento.forma = "credito"
+        self.pagamento.save(update_fields=["forma"])
+        self.client.force_login(self.admin)
+
+        response = self.client.get(reverse("pesquisa_global"), {"q": "crédito"})
+
+        self.assertIn(self.pagamento, response.context["pagamentos"])
+
+    def test_pesquisa_por_documento_encontra_compra_para_administrador(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.get(reverse("pesquisa_global"), {"q": "NF-BUSCA-456"})
+
+        self.assertIn(self.compra, response.context["compras"])
+        self.assertContains(response, reverse("compra_detalhe", args=[self.compra.pk]))
+
+    def test_compra_permanece_visivel_para_usuario_comum_como_na_lista_e_detalhe(self):
+        self.client.force_login(self.comum)
+
+        response = self.client.get(reverse("pesquisa_global"), {"q": "NF-BUSCA-456"})
+
+        self.assertIn(self.compra, response.context["compras"])
+
+    def test_pesquisa_por_razao_social_encontra_compra(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.get(
+            reverse("pesquisa_global"),
+            {"q": "Fornecedor Busca Global"},
+        )
+
+        self.assertIn(self.compra, response.context["compras"])
+
+    def test_pagamento_estornado_aparece_marcado(self):
+        self.pagamento.estornado_em = timezone.now()
+        self.pagamento.save(update_fields=["estornado_em"])
+        self.client.force_login(self.admin)
+
+        response = self.client.get(reverse("pesquisa_global"), {"q": "REF-BUSCA-123"})
+
+        self.assertContains(response, "Estornado")
+
+    def test_termo_vazio_nao_consulta_bancos_de_dados(self):
+        from apps.core.search import buscar_global
+
+        with CaptureQueriesContext(connection) as queries:
+            resultados = buscar_global("")
+            for queryset in resultados.values():
+                self.assertEqual(list(queryset), [])
+
+        self.assertEqual(len(queries), 0)
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(reverse("pesquisa_global")).status_code, 200)
+
+    def test_termo_com_mais_de_cem_caracteres_e_limitado(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.get(reverse("pesquisa_global"), {"q": "x" * 101})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.context["q"]), 100)
+
+    def test_termo_numerico_decimal_fora_da_precisao_nao_gera_erro(self):
+        self.client.force_login(self.admin)
+
+        response = self.client.get(reverse("pesquisa_global"), {"q": "9" * 100})
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_usuario_anonimo_e_redirecionado_para_login(self):
+        response = self.client.get(reverse("pesquisa_global"), {"q": "teste"})
+
+        self.assertRedirects(
+            response,
+            f"{reverse('login')}?next={reverse('pesquisa_global')}%3Fq%3Dteste",
+        )

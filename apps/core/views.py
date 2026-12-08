@@ -9,7 +9,7 @@ from apps.catalog.models import Produto
 from apps.sales.models import Pedido
 from apps.deliveries.models import Entrega
 from apps.inventory.models import Lote
-from apps.suppliers.models import Fornecedor
+from apps.core.search import buscar_global
 from apps.reports.services import get_dashboard_sales_summary, get_product_sales_ranking
 
 
@@ -69,32 +69,4 @@ def dashboard(request):
 @login_required
 def pesquisa_global(request):
     q = request.GET.get("q", "").strip()[:100]
-    produtos = (Produto.objects.filter(Q(nome__icontains=q) | Q(sku__icontains=q)) if q else Produto.objects.none())
-
-    from apps.customers.models import Cliente
-
-    clientes = Cliente.objects.filter(nome__icontains=q) if q else Cliente.objects.none()
-    pedidos = Pedido.objects.filter(numero__icontains=q) if q else Pedido.objects.none()
-    lotes = (
-        Lote.objects.filter(Q(codigo__icontains=q) | Q(produto__nome__icontains=q))
-        if q else Lote.objects.none()
-    )
-    fornecedores = (
-        Fornecedor.objects.filter(
-            Q(razao_social__icontains=q)
-            | Q(nome_fantasia__icontains=q)
-            | Q(cnpj__icontains=q)
-            | Q(telefone__icontains=q)
-            | Q(email__icontains=q)
-        )
-        if q else Fornecedor.objects.none()
-    )
-
-    return render(request, "core/pesquisa.html", {
-        "q": q,
-        "produtos": produtos.distinct()[:10],
-        "clientes": clientes[:10],
-        "pedidos": pedidos[:10],
-        "lotes": lotes.select_related("produto")[:10],
-        "fornecedores": fornecedores[:10],
-    })
+    return render(request, "core/pesquisa.html", {"q": q, **buscar_global(q)})
