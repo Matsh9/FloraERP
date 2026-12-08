@@ -1,11 +1,29 @@
+<div align="center">
+
 # FloraERP
 
-Sistema de gestão (ERP) para floricultura, desenvolvido como trabalho acadêmico. Cobre catálogo, estoque por lote, vendas, compras, fornecedores, clientes e entregas, com painel e relatórios.
+**Sistema de gestão para floricultura**
 
-> **Aviso:** projeto de faculdade. As credenciais e os dados deste repositório são fictícios e destinados apenas a demonstração.
+Catálogo, estoque por lote, vendas, compras, fornecedores, clientes e entregas, com painel e relatórios.
+
+![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
+![Django](https://img.shields.io/badge/Django-5.2-092E20?logo=django&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-4169E1?logo=postgresql&logoColor=white)
+![Vercel](https://img.shields.io/badge/Deploy-Vercel-000000?logo=vercel&logoColor=white)
+![Status](https://img.shields.io/badge/Projeto-acad%C3%AAmico-2E7D32)
+
+[Instalação](#instalação-local) · [Dados de demonstração](#dados-de-demonstração-seed) · [Credenciais](#credenciais-de-demonstração) · [Deploy](#deploy-vercel--neon)
+
+</div>
+
+---
+
+> [!NOTE]
+> Projeto de faculdade. As credenciais e os dados deste repositório são fictícios e destinados apenas a demonstração.
 
 ## Sumário
 
+- [Capturas de tela](#capturas-de-tela)
 - [Funcionalidades](#funcionalidades)
 - [Tecnologias](#tecnologias)
 - [Estrutura do projeto](#estrutura-do-projeto)
@@ -19,6 +37,23 @@ Sistema de gestão (ERP) para floricultura, desenvolvido como trabalho acadêmic
 - [Problemas comuns](#problemas-comuns)
 - [Documentação adicional](#documentação-adicional)
 - [Autores](#autores)
+
+## Capturas de tela
+
+<!--
+Para preencher: salve as imagens em docs/img/ (por exemplo dashboard.png, pdv.png,
+estoque.png) e substitua este comentário pela tabela abaixo.
+
+| Dashboard | PDV |
+|---|---|
+| ![Dashboard](docs/img/dashboard.png) | ![PDV](docs/img/pdv.png) |
+
+| Lotes e alertas | Relatórios |
+|---|---|
+| ![Lotes](docs/img/estoque.png) | ![Relatórios](docs/img/relatorios.png) |
+-->
+
+_Em breve._
 
 ## Funcionalidades
 
@@ -154,9 +189,14 @@ Observações:
 - No fim, o comando confere que o estoque de cada produto bate com a soma dos lotes.
 - O seed roda em uma única transação: se falhar, nada é gravado.
 - Contra um banco remoto, a duração depende da latência. Com ~144 ms por query, levou cerca de 15 minutos.
-- Não rode em um banco com dados reais.
+
+> [!WARNING]
+> Não rode o seed em um banco com dados reais.
 
 ## Credenciais de demonstração
+
+> [!CAUTION]
+> Credenciais públicas, apenas para demonstração. Não reutilize essas senhas em nenhum outro sistema.
 
 | Usuário | Senha | Perfil |
 |---|---|---|
