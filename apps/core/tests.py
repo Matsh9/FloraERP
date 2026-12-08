@@ -155,15 +155,11 @@ class FloraTests(TestCase):
   self.assertEqual(status,{"aberto":1,"concluido":2,"cancelado":1})
   self.assertEqual(response.context["top_produtos"][0]["nome_item"],"Samambaia")
 
- def test_dashboard_hides_sales_values_from_common_users_but_administrator_group_sees_them(self):
-  Pedido.objects.create(status="concluido",total=Decimal("75"),concluido_em=timezone.now())
+ def test_dashboard_is_restricted_to_managers(self):
   comum=get_user_model().objects.create_user(username="comum",password="senha123")
   self.client.force_login(comum)
   response=self.client.get(reverse("dashboard"))
-  self.assertFalse(response.context["is_admin"])
-  self.assertNotContains(response,"Vendas de hoje")
-  self.assertNotContains(response,"Top 5 produtos do mês")
-  self.assertContains(response,"Pedidos por status")
+  self.assertRedirects(response,reverse("inicio"))
 
   grupo=Group.objects.create(name="Administrador")
   comum.groups.add(grupo)
@@ -235,15 +231,34 @@ class PesquisaGlobalTests(TestCase):
         for termo in ("admin-pesquisa", "Ana", "Pesquisa"):
             with self.subTest(termo=termo):
                 response = self.client.get(reverse("pesquisa_global"), {"q": termo})
-                self.assertIn(self.pedido, response.context["pedidos"])
+                self.assertNotIn(self.pedido, response.context["pedidos"])
+
+        pedido_proprio = Pedido.objects.create(
+            atendente=self.comum,
+            cliente=self.cliente,
+            status="concluido",
+            total=Decimal("25.00"),
+        )
+        response = self.client.get(
+            reverse("pesquisa_global"),
+            {"q": self.comum.username},
+        )
+        self.assertIn(pedido_proprio, response.context["pedidos"])
+        self.assertNotIn(self.pedido, response.context["pedidos"])
+
+        response = self.client.get(
+            reverse("pesquisa_global"),
+            {"q": "Fornecedor Busca Global"},
+        )
+        self.assertFalse(response.context["fornecedores"])
 
     def test_pesquisa_por_referencia_encontra_pagamento(self):
         self.client.force_login(self.comum)
 
         response = self.client.get(reverse("pesquisa_global"), {"q": "REF-BUSCA-123"})
 
-        self.assertIn(self.pagamento, response.context["pagamentos"])
-        self.assertContains(response, reverse("venda_comprovante", args=[self.pedido.pk]))
+        self.assertNotIn(self.pagamento, response.context["pagamentos"])
+        self.assertNotContains(response, reverse("venda_comprovante", args=[self.pedido.pk]))
 
     def test_pesquisa_por_valor_com_ponto_ou_virgula_encontra_pagamento(self):
         self.client.force_login(self.admin)

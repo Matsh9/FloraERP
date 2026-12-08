@@ -1,5 +1,7 @@
 from decimal import Decimal
 from django.core.management.base import BaseCommand
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.utils.text import slugify
 from apps.catalog.models import Categoria,Produto,FichaBotanica,Kit,ItemKit
 from apps.customers.models import Cliente
@@ -7,9 +9,28 @@ from apps.inventory.models import Lote, MovimentacaoEstoque
 from django.utils import timezone
 from django.db import transaction
 class Command(BaseCommand):
-    help="Cria dados fictícios de demonstração do FloraERP sem duplicar registros."
+    help="Cria dados e o usuário Roberto para demonstração sem duplicar registros."
     @transaction.atomic
     def handle(self,*args,**options):
+        grupo_gerente, _ = Group.objects.get_or_create(name="Gerente")
+        grupo_funcionario, _ = Group.objects.get_or_create(name="Funcionário")
+        usuario, criado = get_user_model().objects.get_or_create(
+            username="roberto",
+            defaults={
+                "first_name": "Roberto",
+                "is_staff": False,
+                "is_superuser": False,
+                "is_active": True,
+            },
+        )
+        if criado:
+            usuario.set_password("Roberto@1234")
+        usuario.first_name = "Roberto"
+        usuario.is_staff = False
+        usuario.is_superuser = False
+        usuario.is_active = True
+        usuario.save(update_fields=["first_name", "is_staff", "is_superuser", "is_active", "password"])
+        usuario.groups.add(grupo_funcionario)
         categorias={}
         for nome in ["Flores","Plantas","Vasos e acessórios","Insumos"]:
             categorias[nome],_=Categoria.objects.get_or_create(slug=slugify(nome),defaults={"nome":nome,"descricao":"Categoria demonstrativa"})

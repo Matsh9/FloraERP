@@ -1,5 +1,5 @@
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required, user_passes_test
+from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q, CharField
@@ -9,13 +9,15 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date
 from apps.core.models import RegistroAuditoria
 from apps.core.audit import marcar_atividade
+from apps.core.permissions import is_gerente, pedidos_visiveis
 from .models import Entrega
 from .forms import EntregaForm
-def is_admin(user): return user.is_superuser or user.groups.filter(name="Administrador").exists()
-def admin_required(view): return user_passes_test(is_admin)(view)
+def entregas_visiveis(user):
+ return Entrega.objects.filter(pedido__in=pedidos_visiveis(user))
+
 @login_required
 def lista(request):
- qs=Entrega.objects.select_related("pedido","cliente").all()
+ qs=entregas_visiveis(request.user).select_related("pedido","cliente")
  status=request.GET.get("status","")
  if status in dict(Entrega.STATUS): qs=qs.filter(status=status)
  inicio_raw=request.GET.get("inicio")
@@ -30,19 +32,18 @@ def lista(request):
   qs=qs.annotate(numero_pedido_texto=Cast("pedido__numero",CharField())).filter(
    Q(cliente__nome__icontains=termo)|Q(numero_pedido_texto__icontains=termo_numero)
   )
- return render(request,"deliveries/lista.html",{"entregas":qs,"status":status,"is_admin":is_admin(request.user)})
+ return render(request,"deliveries/lista.html",{"entregas":qs,"status":status,"is_admin":is_gerente(request.user)})
 
 @login_required
 def detalhe(request,pk):
- entrega=get_object_or_404(Entrega.objects.select_related("pedido","cliente"),pk=pk)
- return render(request,"deliveries/detalhe.html",{"entrega":entrega,"is_admin":is_admin(request.user)})
+ entrega=get_object_or_404(entregas_visiveis(request.user).select_related("pedido","cliente"),pk=pk)
+ return render(request,"deliveries/detalhe.html",{"entrega":entrega,"is_admin":is_gerente(request.user)})
 
 @login_required
-@admin_required
 def mudar_status(request,pk):
  if request.method!="POST":
   return redirect("entrega_detalhe",pk=pk)
- entrega=get_object_or_404(Entrega,pk=pk)
+ entrega=get_object_or_404(entregas_visiveis(request.user),pk=pk)
  anterior=entrega.status
  novo=request.POST.get("status","")
  transicoes={"pendente":{"em_rota","cancelada"},"em_rota":{"entregue","cancelada"}}
@@ -66,18 +67,16 @@ def mudar_status(request,pk):
  return redirect("entrega_detalhe",pk=pk)
 
 @login_required
-@admin_required
 def criar(request):
- f=EntregaForm(request.POST or None)
+ f=EntregaForm(request.POST or None,user=request.user)
  if f.is_valid():
   e=f.save(commit=False)
   if e.status=="entregue": e.entregue_em=timezone.now()
   e.full_clean(); e.save(); marcar_atividade(request); messages.success(request,"Entrega registrada."); return redirect("entregas_lista")
  return render(request,"shared/form.html",{"form":f,"titulo":"Agendar entrega"})
 @login_required
-@admin_required
 def editar(request,pk):
- e=get_object_or_404(Entrega,pk=pk); f=EntregaForm(request.POST or None,instance=e)
+ e=get_object_or_404(entregas_visiveis(request.user),pk=pk); f=EntregaForm(request.POST or None,instance=e,user=request.user)
  if f.is_valid():
   obj=f.save(commit=False)
   obj.status=e.status

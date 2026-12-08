@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Início · FloraERP{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">FRENTE DE CAIXA</p>
+    <h1>Olá, {{ nome }}</h1>
+    <p class="muted">{{ data_hoje|date:"l, d \\d\\e F Y" }}</p>
+  </div>
+</div>
+
+<nav class="quick-actions" aria-label="Ações rápidas">
+  <a class="btn primary lg" href="{% url 'vendas_pdv' %}">Nova venda</a>
+  <a class="btn secondary lg" href="{% url 'pedido_personalizado_novo' %}">Pedido personalizado</a>
+  <a class="btn secondary lg" href="{% url 'vendas_historico' %}">Minhas vendas</a>
+  <a class="btn secondary lg" href="{% url 'entregas_lista' %}">Entregas</a>
+  <a class="btn secondary lg" href="{% url 'clientes_lista' %}">Clientes</a>
+  <a class="btn secondary lg" href="{% url 'estoque_perda' %}">Registrar perda</a>
+</nav>
+
+<section class="stats-grid" aria-label="Resumo do atendente">
+  <article class="stat-card tone-green">
+    <span>Minhas vendas hoje</span>
+    <strong>{{ vendas_hoje_count }}</strong>
+    <small>R$ {{ vendas_hoje_total|floatformat:2 }} em vendas concluídas</small>
+  </article>
+  <article class="stat-card tone-slate">
+    <span>Minhas entregas pendentes</span>
+    <strong>{{ entregas_pendentes }}</strong>
+    <small>Pendentes ou em rota</small>
+  </article>
+  <a class="stat-card tone-amber" href="{% url 'estoque_alertas' %}">
+    <span>Alertas de estoque</span>
+    <strong>{{ alertas_count|default:0 }}</strong>
+    <small>Consultar estoque e validade</small>
+  </a>
+</section>
+
+<section class="panel">
+  <div class="panel-heading">
+    <h2>Minhas últimas vendas</h2>
+    <a class="text-link" href="{% url 'vendas_historico' %}">Ver todas</a>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Pedido</th><th>Cliente</th><th>Status</th><th>Total</th></tr></thead>
+      <tbody>
+        {% for pedido in ultimas_vendas %}
+        <tr>
+          <td><a class="text-link" href="{% url 'venda_detalhe' pedido.pk %}">#{{ pedido.numero|stringformat:".8s" }}</a></td>
+          <td>{{ pedido.cliente|default:"Consumidor final" }}</td>
+          <td><span class="tag {{ pedido.status }}">{{ pedido.get_status_display }}</span></td>
+          <td>R$ {{ pedido.total|floatformat:2 }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4" class="empty-state">Ainda não há vendas. Sua próxima venda começa aqui!</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

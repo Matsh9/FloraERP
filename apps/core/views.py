@@ -1,8 +1,8 @@
 from datetime import timedelta
 
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count, F, Q
-from django.shortcuts import render
+from django.db.models import Count, F, Q, Sum
+from django.shortcuts import redirect, render
 from django.utils import timezone
 
 from apps.catalog.models import Produto
@@ -11,13 +11,16 @@ from apps.deliveries.models import Entrega
 from apps.inventory.models import Lote
 from apps.core.search import buscar_global
 from apps.reports.services import get_dashboard_sales_summary, get_product_sales_ranking
+from apps.core.permissions import is_gerente, pedidos_visiveis
 
 
 @login_required
 def dashboard(request):
+    if not is_gerente(request.user):
+        return redirect("inicio")
     hoje = timezone.localdate()
     inicio_mes = hoje.replace(day=1)
-    is_admin = request.user.is_superuser or request.user.groups.filter(name="Administrador").exists()
+    is_admin = is_gerente(request.user)
     status_counts = dict(Pedido.objects.values("status").annotate(total=Count("pk")).values_list("status", "total"))
     pedidos_por_status = [
         {"status": status, "nome": nome, "total": status_counts.get(status, 0)}
@@ -67,6 +70,29 @@ def dashboard(request):
 
 
 @login_required
+def inicio(request):
+    if is_gerente(request.user):
+        return redirect("dashboard")
+
+    hoje = timezone.localdate()
+    pedidos = pedidos_visiveis(request.user)
+    vendas_hoje = pedidos.filter(status="concluido", concluido_em__date=hoje)
+    entregas_pendentes = Entrega.objects.filter(
+        pedido__in=pedidos,
+        status__in=["pendente", "em_rota"],
+    ).count()
+    ultimas_vendas = pedidos.select_related("cliente").order_by("-criado_em")[:5]
+    return render(request, "core/inicio.html", {
+        "nome": request.user.get_full_name() or request.user.username,
+        "data_hoje": hoje,
+        "vendas_hoje_count": vendas_hoje.count(),
+        "vendas_hoje_total": vendas_hoje.aggregate(total=Sum("total"))["total"] or 0,
+        "entregas_pendentes": entregas_pendentes,
+        "ultimas_vendas": ultimas_vendas,
+    })
+
+
+@login_required
 def pesquisa_global(request):
     q = request.GET.get("q", "").strip()[:100]
-    return render(request, "core/pesquisa.html", {"q": q, **buscar_global(q)})
+    return render(request, "core/pesquisa.html", {"q": q, **buscar_global(q, request.user)})

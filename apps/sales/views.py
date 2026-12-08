@@ -14,6 +14,7 @@ from django.utils.http import urlencode
 from apps.catalog.models import FichaBotanica,Produto,Kit
 from apps.core.models import RegistroAuditoria
 from apps.core.audit import marcar_atividade
+from apps.core.permissions import pedidos_visiveis
 from apps.core.utils import normalizar_telefone
 from apps.customers.models import Cliente
 from .forms import PedidoPersonalizadoForm
@@ -47,7 +48,7 @@ def pdv(request):
  return render(request,"sales/pdv.html",{"produtos":produtos,"clientes":Cliente.objects.filter(ativo=True),"kits":Kit.objects.filter(ativo=True).prefetch_related("componentes")})
 @login_required
 def historico(request):
- qs=Pedido.objects.select_related("cliente","atendente").all()
+ qs=pedidos_visiveis(request.user).select_related("cliente","atendente")
  status=request.GET.get("status","")
  if status: qs=qs.filter(status=status)
  inicio_raw=request.GET.get("inicio")
@@ -61,11 +62,10 @@ def historico(request):
  return render(request,"sales/historico.html",{"pedidos":qs,"status":status,"inicio":inicio,"fim":fim})
 @login_required
 def detalhe(request, pk):
-    pedido = get_object_or_404(Pedido.objects.select_related("cliente", "atendente").prefetch_related(
+    pedido = get_object_or_404(pedidos_visiveis(request.user).select_related("cliente", "atendente").prefetch_related(
         "itens", "itens__alocacoes_lote__lote", "itens__alocacoes_lote__lote__produto", "pagamentos",
         "historicos_status__usuario",
     ), pk=pk)
-    pode_cancelar = request.user.is_superuser or request.user.groups.filter(name="Administrador").exists()
     if pedido.status != "concluido":
         guia_indisponivel_motivo = "O guia de cuidados está disponível apenas para vendas concluídas."
     elif not pedido.cliente:
@@ -77,7 +77,7 @@ def detalhe(request, pk):
     return render(request, "sales/detalhe.html", {
         "pedido": pedido,
         "historico_status": pedido.historicos_status.all(),
-        "pode_cancelar": pode_cancelar,
+        "pode_cancelar": True,
         "guia_indisponivel_motivo": guia_indisponivel_motivo,
     })
 
@@ -85,7 +85,7 @@ def detalhe(request, pk):
 @login_required
 @require_POST
 def guia_whatsapp(request, pk):
-    pedido = get_object_or_404(Pedido.objects.select_related("cliente").prefetch_related(
+    pedido = get_object_or_404(pedidos_visiveis(request.user).select_related("cliente").prefetch_related(
         "itens__produto", "itens__kit__componentes__produto"
     ), pk=pk)
     if pedido.status != "concluido":
@@ -140,10 +140,10 @@ def guia_whatsapp(request, pk):
 
     return HttpResponseRedirect(f"https://wa.me/{telefone}?{urlencode({'text': mensagem})}")
 @login_required
-def comprovante(request,pk): return render(request,"sales/comprovante.html",{"pedido":get_object_or_404(Pedido.objects.prefetch_related("itens","pagamentos"),pk=pk)})
+def comprovante(request,pk): return render(request,"sales/comprovante.html",{"pedido":get_object_or_404(pedidos_visiveis(request.user).prefetch_related("itens","pagamentos"),pk=pk)})
 @login_required
 def pagamento(request,pk):
- p=get_object_or_404(Pedido.objects.prefetch_related("pagamentos"),pk=pk)
+ p=get_object_or_404(pedidos_visiveis(request.user).prefetch_related("pagamentos"),pk=pk)
  if request.method=="POST":
   try:
    valor=request.POST.get("valor")
@@ -156,9 +156,7 @@ def pagamento(request,pk):
 @login_required
 @require_POST
 def cancelar(request,pk):
- p=get_object_or_404(Pedido,pk=pk)
- if not (request.user.is_superuser or request.user.groups.filter(name="Administrador").exists()):
-  messages.error(request,"Somente administradores podem cancelar pedidos."); return redirect("venda_detalhe",pk=pk)
+ p=get_object_or_404(pedidos_visiveis(request.user),pk=pk)
  try:
   cancelar_pedido(p,request.user,request.POST.get("motivo",""))
   messages.success(request,"Pedido cancelado.")

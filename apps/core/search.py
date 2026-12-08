@@ -9,6 +9,7 @@ from apps.inventory.models import Lote
 from apps.purchases.models import Compra
 from apps.sales.models import Pagamento, Pedido
 from apps.suppliers.models import Fornecedor
+from apps.core.permissions import is_gerente, pedidos_visiveis
 
 
 def _normalizar(texto):
@@ -35,7 +36,7 @@ def _valor_decimal(termo):
     return valor_formatado
 
 
-def buscar_global(q):
+def buscar_global(q, user=None):
     if not q:
         return {
             "produtos": Produto.objects.none(),
@@ -49,14 +50,17 @@ def buscar_global(q):
 
     produtos = Produto.objects.filter(Q(nome__icontains=q) | Q(sku__icontains=q))
     clientes = Cliente.objects.filter(nome__icontains=q)
-    fornecedores = Fornecedor.objects.filter(
-        Q(razao_social__icontains=q)
-        | Q(nome_fantasia__icontains=q)
-        | Q(cnpj__icontains=q)
-        | Q(telefone__icontains=q)
-        | Q(email__icontains=q)
-    )
-    pedidos = Pedido.objects.select_related("cliente", "atendente").filter(
+    fornecedores = Fornecedor.objects.none()
+    if user is None or is_gerente(user):
+        fornecedores = Fornecedor.objects.filter(
+            Q(razao_social__icontains=q)
+            | Q(nome_fantasia__icontains=q)
+            | Q(cnpj__icontains=q)
+            | Q(telefone__icontains=q)
+            | Q(email__icontains=q)
+        )
+    pedidos = pedidos_visiveis(user) if user is not None else Pedido.objects.all()
+    pedidos = pedidos.select_related("cliente", "atendente").filter(
         Q(numero__icontains=q)
         | Q(cliente__nome__icontains=q)
         | Q(atendente__username__icontains=q)
@@ -80,6 +84,8 @@ def buscar_global(q):
     pagamentos = Pagamento.objects.select_related("pedido", "pedido__cliente").filter(
         pagamento_filter
     )
+    if user is not None and not is_gerente(user):
+        pagamentos = pagamentos.filter(pedido__in=pedidos_visiveis(user))
 
     compras = Compra.objects.select_related("fornecedor").filter(
         Q(numero_documento__icontains=q) | Q(fornecedor__razao_social__icontains=q)

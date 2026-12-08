@@ -16,10 +16,10 @@
 {% if user.is_authenticated %}
 <div class="scrim" data-menu-close></div>
 <aside class="sidebar" id="sidebar">
-  <a class="brand" href="{% url 'dashboard' %}"><span class="brand-icon"><svg class="icon" aria-hidden="true"><use href="#i-flower"/></svg></span><span>Flora<span class="brand-light">ERP</span></span></a>
+  <a class="brand" href="{% if is_gerente %}{% url 'dashboard' %}{% else %}{% url 'inicio' %}{% endif %}"><span class="brand-icon"><svg class="icon" aria-hidden="true"><use href="#i-flower"/></svg></span><span>Flora<span class="brand-light">ERP</span></span></a>
   {% with n=request.resolver_match.url_name %}
   <nav aria-label="Menu principal">
-    <a href="{% url 'dashboard' %}"{% if n == 'dashboard' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-dashboard"/></svg>Dashboard</a>
+    {% if is_gerente %}<a href="{% url 'dashboard' %}"{% if n == 'dashboard' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-dashboard"/></svg>Dashboard financeiro</a>{% else %}<a href="{% url 'inicio' %}"{% if n == 'inicio' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-dashboard"/></svg>Início</a>{% endif %}
 
     <span class="nav-label">Vendas</span>
     <a href="{% url 'vendas_pdv' %}"{% if n == 'vendas_pdv' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-register"/></svg>Frente de caixa</a>
@@ -29,23 +29,24 @@
     <span class="nav-label">Cadastros</span>
     <a href="{% url 'catalogo_lista' %}"{% if n == 'catalogo_lista' or n == 'produto_detalhe' or n == 'produto_criar' or n == 'produto_editar' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-sprout"/></svg>Catálogo</a>
     <a href="{% url 'clientes_lista' %}"{% if n == 'clientes_lista' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg>Clientes</a>
-    <a href="{% url 'fornecedores_lista' %}"{% if n == 'fornecedores_lista' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-store"/></svg>Fornecedores</a>
+    {% if is_gerente %}<a href="{% url 'fornecedores_lista' %}"{% if n == 'fornecedores_lista' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-store"/></svg>Fornecedores</a>{% endif %}
 
     <span class="nav-label">Estoque</span>
     <a href="{% url 'compras_lista' %}"{% if n == 'compras_lista' or n == 'compra_detalhe' or n == 'compra_criar' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-inbox-in"/></svg>Compras</a>
     <a href="{% url 'estoque_alertas' %}"{% if n == 'estoque_alertas' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-archive"/></svg>Estoque e alertas</a>
     <a href="{% url 'estoque_lotes' %}"{% if n == 'estoque_lotes' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg>Lotes e validade</a>
-    <a href="{% url 'estoque_movimentacoes' %}"{% if n == 'estoque_movimentacoes' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-swap"/></svg>Movimentações</a>
+    {% if is_gerente %}<a href="{% url 'estoque_movimentacoes' %}"{% if n == 'estoque_movimentacoes' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-swap"/></svg>Movimentações</a>{% endif %}
     <a href="{% url 'estoque_perda' %}"{% if n == 'estoque_perda' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-alert-triangle"/></svg>Registrar perda</a>
 
-    <span class="nav-label">Gestão</span>
-    {% if user.is_superuser %}<a href="{% url 'relatorios_index' %}"{% if n == 'relatorios_index' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>Relatórios</a>{% else %}{% for group in user.groups.all %}{% if group.name == "Administrador" %}<a href="{% url 'relatorios_index' %}"{% if n == 'relatorios_index' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>Relatórios</a>{% endif %}{% endfor %}{% endif %}
-    <a href="/admin/"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>Administração</a>
+    {% if is_gerente %}<span class="nav-label">Gestão</span>
+    <a href="{% url 'relatorios_index' %}"{% if n == 'relatorios_index' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>Relatórios</a>
+    <a href="{% url 'historico_auditoria' %}"{% if n == 'historico_auditoria' %} aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>Auditoria</a>
+    <a href="/admin/"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>Administração</a>{% endif %}
   </nav>
   {% endwith %}
   <div class="sidebar-bottom">
     <div class="avatar" aria-hidden="true">{{ user.username|slice:":1"|upper }}</div>
-    <div class="user-meta"><strong>{{ user.get_full_name|default:user.username }}</strong><small>{% if user.is_superuser %}Administrador{% else %}Equipe FloraERP{% endif %}</small></div>
+    <div class="user-meta"><strong>{{ user.get_full_name|default:user.username }}</strong><small>{% if is_gerente %}Gerente{% else %}Funcionário{% endif %}</small></div>
     <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="logout" title="Sair" aria-label="Sair"><svg class="icon" aria-hidden="true"><use href="#i-log-out"/></svg></button></form>
   </div>
 </aside>
@@ -54,7 +55,7 @@
 {% if user.is_authenticated %}
 <header class="topbar">
   <button type="button" class="menu-toggle" data-menu-toggle aria-label="Abrir menu" aria-controls="sidebar" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
-  <form action="{% url 'pesquisa_global' %}" class="global-search" role="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input name="q" placeholder="Buscar produtos, clientes, vendas ou fornecedores" aria-label="Buscar no sistema" value="{{ request.GET.q }}"></form>
+  <form action="{% url 'pesquisa_global' %}" class="global-search" role="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input name="q" placeholder="Buscar produtos, clientes e vendas{% if is_gerente %} ou fornecedores{% endif %}" aria-label="Buscar no sistema" value="{{ request.GET.q }}"></form>
   <div class="top-actions">
     <a class="top-alert" href="{% url 'estoque_alertas' %}" aria-label="Alertas de estoque{% if alertas_count %}: {{ alertas_count }}{% endif %}"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg>{% if alertas_count %}<span class="count-badge" aria-hidden="true">{{ alertas_count }}</span>{% endif %}</a>
     <span class="date-label">{% now "l, d \d\e F" %}</span>

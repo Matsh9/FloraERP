@@ -1,19 +1,14 @@
 import io
 
-from django.contrib.auth.decorators import login_required, user_passes_test
 from django.http import HttpResponse
 from django.shortcuts import render
 from django.utils import timezone
 
 from .services import get_report_data, get_report_period, write_report_csv
+from apps.core.permissions import gerente_required
 
 
-def admin_required(view):
-    return user_passes_test(lambda u: u.is_superuser or u.groups.filter(name="Administrador").exists())(view)
-
-
-@login_required
-@admin_required
+@gerente_required
 def index(request):
     inicio, fim = get_report_period(request.GET, timezone.localdate())
     data = get_report_data(inicio, fim)
@@ -33,8 +28,7 @@ def index(request):
     })
 
 
-@login_required
-@admin_required
+@gerente_required
 def exportar_vendas(request):
     request.GET = request.GET.copy()
     request.GET["formato"] = "csv"

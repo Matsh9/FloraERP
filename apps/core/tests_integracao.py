@@ -120,7 +120,7 @@ class AuditoriaAcessoTests(TestCase):
         self.assertEqual(self.client.get(reverse("historico_auditoria")).status_code, 200)
         self.client.force_login(self.user)
         response = self.client.get(reverse("historico_auditoria"))
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.status_code, 403)
 
 
 class AuditoriaRequisicaoMiddlewareTests(TestCase):

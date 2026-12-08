@@ -1,5 +1,5 @@
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required, user_passes_test
+from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import DecimalField, ExpressionWrapper, F, Q, Sum
@@ -7,20 +7,15 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from apps.core.models import RegistroAuditoria
+from apps.core.permissions import gerente_required, is_gerente
 
 from .forms import CompraForm, ItemFormSet
 from .models import Compra
 from .services import cancelar_compra, receber_compra
 
 
-def admin_required(view):
-    return user_passes_test(
-        lambda user: user.is_superuser or user.groups.filter(name="Administrador").exists()
-    )(view)
-
-
 def pode_gerir(user):
-    return user.is_superuser or user.groups.filter(name="Administrador").exists()
+    return is_gerente(user)
 
 
 @login_required
@@ -68,8 +63,7 @@ def detalhe(request, pk):
     })
 
 
-@login_required
-@admin_required
+@gerente_required
 def criar(request):
     form = CompraForm(request.POST if request.method == "POST" else None)
     formset = ItemFormSet(
@@ -104,7 +98,6 @@ def criar(request):
 
 
 @login_required
-@admin_required
 @require_POST
 def receber(request, pk):
     compra = get_object_or_404(Compra, pk=pk)
@@ -117,8 +110,7 @@ def receber(request, pk):
     return redirect("compra_detalhe", pk=pk)
 
 
-@login_required
-@admin_required
+@gerente_required
 @require_POST
 def cancelar(request, pk):
     compra = get_object_or_404(Compra, pk=pk)

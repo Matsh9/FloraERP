@@ -3,7 +3,7 @@ import uuid
 from datetime import timedelta
 from decimal import Decimal
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required, user_passes_test
+from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db.models import F, Q
 from django.db import transaction, IntegrityError
@@ -14,10 +14,7 @@ from .forms import PerdaForm, EntradaLoteForm
 from .services import registrar_entrada, baixar_estoque
 from apps.catalog.models import Produto
 from apps.core.models import RegistroAuditoria
-
-
-def admin_required(view):
-    return user_passes_test(lambda u:u.is_superuser or u.groups.filter(name="Administrador").exists())(view)
+from apps.core.permissions import gerente_required, is_gerente
 
 
 @login_required
@@ -38,8 +35,7 @@ def lotes(request):
     return render(request,"inventory/lotes.html",{"lotes":qs,"produtos":Produto.objects.filter(ativo=True).order_by("nome"),"produto_filtro":produto,"situacao_filtro":situacao,"validade_filtro":validade,"hoje":hoje})
 
 
-@login_required
-@admin_required
+@gerente_required
 @transaction.atomic
 def entrada_lote(request):
     form=EntradaLoteForm(request.POST or None)
@@ -66,12 +62,12 @@ def alertas(request):
 
 
 @login_required
+@gerente_required
 def movimentacoes(request):
     return render(request,"inventory/movimentacoes.html",{"movimentacoes":MovimentacaoEstoque.objects.select_related("produto","lote","usuario")[:300]})
 
 
 @login_required
-@admin_required
 @transaction.atomic
 def registrar_perda(request):
     form=PerdaForm(request.POST or None)
@@ -86,7 +82,8 @@ def registrar_perda(request):
             movimento=MovimentacaoEstoque.objects.filter(referencia=referencia_perda).order_by("-pk").first()
             perda.movimentacao=movimento; perda.save(update_fields=["movimentacao"])
             RegistroAuditoria.objects.create(usuario=request.user,acao="perda_estoque",entidade="PerdaEstoque",entidade_id=perda.pk,detalhes=f"Produto {perda.produto.sku}; quantidade {perda.quantidade}; custo {perda.custo_estimado}")
-            messages.success(request,"Perda registrada e lotes atualizados."); return redirect("estoque_movimentacoes")
+            messages.success(request,"Perda registrada e lotes atualizados.")
+            return redirect("estoque_movimentacoes" if is_gerente(request.user) else "estoque_alertas")
         except (ValidationError,ValueError) as exc:
             form.add_error(None,exc.message if hasattr(exc,"message") else str(exc))
     produtos=Produto.objects.filter(ativo=True).order_by("nome").values("id","preco_venda","custo_aquisicao")

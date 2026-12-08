@@ -65,6 +65,7 @@ class GuiaWhatsappTests(TestCase):
         return Pedido.objects.create(
             cliente=self.cliente if cliente is None else cliente,
             status=status,
+            atendente=self.user,
         )
 
     def adicionar_produto(self, pedido, produto, nome=None):
@@ -81,7 +82,7 @@ class GuiaWhatsappTests(TestCase):
         return self.client.post(reverse("venda_guia_whatsapp", args=[pedido.pk]))
 
     def test_recusa_venda_sem_cliente_ou_nao_concluida(self):
-        sem_cliente = Pedido.objects.create(status="concluido")
+        sem_cliente = Pedido.objects.create(status="concluido", atendente=self.user)
         nao_concluida = self.criar_pedido(status="aberto")
 
         for pedido in (sem_cliente, nao_concluida):
@@ -283,7 +284,7 @@ class PedidoStatusHistoryTests(TestCase):
         self.assertFalse(HistoricoStatusPedido.objects.filter(pedido=self.pedido).exists())
 
     def test_order_list_filters_by_status(self):
-        concluido = Pedido.objects.create(status="concluido")
+        concluido = Pedido.objects.create(status="concluido", atendente=self.user)
         self.client.force_login(self.user)
         response = self.client.get(reverse("vendas_historico"), {"status": "concluido"})
         self.assertContains(response, f"#{str(concluido.numero)[:8]}")
@@ -397,18 +398,22 @@ class PedidoCancellationTests(TestCase):
         produto.refresh_from_db()
         self.assertEqual(produto.estoque, estoque_apos_estorno)
 
-    def test_common_and_anonymous_users_cannot_cancel(self):
-        pedido = Pedido.objects.create(status="concluido")
-        response = self.client.post(reverse("venda_cancelar", args=[pedido.pk]), {"motivo": "teste"})
+    def test_employee_can_cancel_own_sale_but_cannot_access_another_sale(self):
+        pedido_proprio = Pedido.objects.create(status="concluido", atendente=self.user)
+        pedido_alheio = Pedido.objects.create(status="concluido", atendente=self.admin)
+        response = self.client.post(reverse("venda_cancelar", args=[pedido_proprio.pk]), {"motivo": "teste"})
         self.assertEqual(response.status_code, 302)
         self.assertIn("login", response.url)
 
         self.client.force_login(self.user)
-        response = self.client.post(reverse("venda_cancelar", args=[pedido.pk]), {"motivo": "teste"})
-        self.assertRedirects(response, reverse("venda_detalhe", args=[pedido.pk]), fetch_redirect_response=False)
-        pedido.refresh_from_db()
-        self.assertEqual(pedido.status, "concluido")
-        self.assertFalse(RegistroAuditoria.objects.filter(entidade_id=str(pedido.pk), acao="Pedido cancelado").exists())
+        response = self.client.post(reverse("venda_cancelar", args=[pedido_proprio.pk]), {"motivo": "teste"})
+        self.assertRedirects(response, reverse("venda_detalhe", args=[pedido_proprio.pk]), fetch_redirect_response=False)
+        pedido_proprio.refresh_from_db()
+        self.assertEqual(pedido_proprio.status, "cancelado")
+        self.assertTrue(RegistroAuditoria.objects.filter(entidade_id=str(pedido_proprio.pk), acao="Pedido cancelado").exists())
+
+        response = self.client.post(reverse("venda_cancelar", args=[pedido_alheio.pk]), {"motivo": "teste"})
+        self.assertEqual(response.status_code, 404)
 
     def test_administrator_group_can_cancel_open_order_and_delivery(self):
         cliente = Cliente.objects.create(nome="Cliente entrega")
@@ -505,3 +510,35 @@ class PdvFiltroLotesTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertNotIn(produto, list(response.context["produtos"]))
+
+
+class PedidoAccessScopeTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.funcionario = User.objects.create_user("atendente-escopo", password="senha123")
+        self.outro_atendente = User.objects.create_user("outro-escopo", password="senha123")
+        self.proprio = Pedido.objects.create(atendente=self.funcionario, status="concluido")
+        self.alheio = Pedido.objects.create(atendente=self.outro_atendente, status="concluido")
+        self.client.force_login(self.funcionario)
+
+    def test_historico_lista_somente_vendas_do_atendente(self):
+        response = self.client.get(reverse("vendas_historico"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, str(self.proprio.numero)[:8])
+        self.assertNotContains(response, str(self.alheio.numero)[:8])
+
+    def test_endpoints_de_venda_alheia_retornam_404(self):
+        consultas = (
+            self.client.get(reverse("venda_detalhe", args=[self.alheio.pk])),
+            self.client.get(reverse("venda_comprovante", args=[self.alheio.pk])),
+            self.client.post(reverse("venda_guia_whatsapp", args=[self.alheio.pk])),
+            self.client.post(reverse("venda_pagamento", args=[self.alheio.pk]), {}),
+            self.client.post(reverse("venda_cancelar", args=[self.alheio.pk]), {"motivo": "teste"}),
+        )
+
+        self.assertEqual([response.status_code for response in consultas], [404] * len(consultas))
+        self.assertEqual(
+            self.client.get(reverse("venda_detalhe", args=[self.proprio.pk])).status_code,
+            200,
+        )

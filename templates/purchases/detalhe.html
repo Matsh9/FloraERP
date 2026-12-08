@@ -16,9 +16,9 @@
     <p><strong>Registrada por:</strong> {{ compra.usuario|default:"—" }}</p>
     {% if compra.recebido_em %}<p><strong>Recebida em:</strong> {{ compra.recebido_em|date:"d/m/Y H:i" }}</p><p><strong>Recebida por:</strong> {{ compra.recebido_por|default:"—" }}</p>{% endif %}
     <p><strong>Observação:</strong> {{ compra.observacao|default:"—" }}</p>
-    {% if pode_gerir and compra.status == "pendente" %}
+    {% if compra.status == "pendente" %}
       <form method="post" action="{% url 'compra_receber' compra.pk %}">{% csrf_token %}<button class="btn primary full" data-confirm="Confirmar o recebimento desta compra?">Confirmar recebimento</button></form>
-      <form method="post" action="{% url 'compra_cancelar' compra.pk %}" class="purchase-cancel-form">{% csrf_token %}<button class="btn danger full" data-confirm="Cancelar esta compra?">Cancelar compra</button></form>
+      {% if pode_gerir %}<form method="post" action="{% url 'compra_cancelar' compra.pk %}" class="purchase-cancel-form">{% csrf_token %}<button class="btn danger full" data-confirm="Cancelar esta compra?">Cancelar compra</button></form>{% endif %}
     {% endif %}
   </article>
 </div>

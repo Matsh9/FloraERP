@@ -8,9 +8,9 @@
 <p><strong>Endereço:</strong> {{ entrega.endereco }}, {{ entrega.numero }}{% if entrega.complemento %}, {{ entrega.complemento }}{% endif %}{% if entrega.bairro %}, {{ entrega.bairro }}{% endif %}, {{ entrega.cidade }} {{ entrega.estado }} {{ entrega.cep }}</p>
 <p><strong>Responsável:</strong> {{ entrega.responsavel|default:"—" }}</p>
 <p><strong>Observação:</strong> {{ entrega.observacoes|default:"—" }}</p>
-{% if is_admin and entrega.status == "pendente" %}
+{% if entrega.status == "pendente" %}
 <form method="post" action="{% url 'entrega_mudar_status' entrega.pk %}">{% csrf_token %}<button class="btn primary" name="status" value="em_rota">Iniciar rota</button><button class="btn secondary" name="status" value="cancelada">Cancelar entrega</button></form>
-{% elif is_admin and entrega.status == "em_rota" %}
+{% elif entrega.status == "em_rota" %}
 <form method="post" action="{% url 'entrega_mudar_status' entrega.pk %}">{% csrf_token %}<button class="btn primary" name="status" value="entregue">Marcar como entregue</button><button class="btn secondary" name="status" value="cancelada">Cancelar entrega</button></form>
 {% endif %}
 </div>

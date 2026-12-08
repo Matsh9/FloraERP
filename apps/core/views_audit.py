@@ -1,18 +1,15 @@
-from django.contrib.auth.decorators import login_required, user_passes_test
+from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.shortcuts import render
 from django.utils.dateparse import parse_date
 
 from .models import RegistroAuditoria
-
-
-def _is_admin(user):
-    return user.is_superuser or user.groups.filter(name="Administrador").exists()
+from .permissions import gerente_required
 
 
 @login_required
-@user_passes_test(_is_admin)
+@gerente_required
 def historico_auditoria(request):
     registros = RegistroAuditoria.objects.select_related("usuario").all()
     termo = request.GET.get("q", "").strip()[:100]

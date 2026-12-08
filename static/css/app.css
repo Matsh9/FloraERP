@@ -241,6 +241,7 @@ p { margin: 0 0 8px; }
 .link-arrow { display: inline-flex; align-items: center; gap: 4px; }
 .figure { margin: 0 0 8px; font-size: 28px; font-weight: 600; line-height: 1.15; letter-spacing: -0.02em; color: var(--forest); }
 .button-group { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.quick-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 16px; }
 
 /* ---------- 6. Botões ---------- */
 .btn {

@@ -5,6 +5,11 @@ from django.utils import timezone
 
 from apps.catalog.models import Produto
 from apps.inventory.models import Lote
+from apps.core.permissions import is_gerente
+
+
+def perfil(request):
+    return {"is_gerente": is_gerente(request.user)}
 
 
 def alertas_count(request):

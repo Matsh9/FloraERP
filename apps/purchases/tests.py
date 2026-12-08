@@ -213,19 +213,25 @@ class ComprasTests(TestCase):
         with self.assertRaises(ValidationError):
             receber_compra(compra, self.admin)
 
-    def test_usuario_comum_consulta_mas_nao_gerencia_compras(self):
+    def test_funcionario_consulta_e_recebe_mas_nao_cria_ou_cancela_compras(self):
         compra = self.compra_com_itens([self.item(self.produto, "L-SAM")])
         self.client.force_login(self.atendente)
 
         response = self.client.post(reverse("compra_receber", args=[compra.pk]))
         self.assertEqual(response.status_code, 302)
         compra.refresh_from_db()
-        self.assertEqual(compra.status, "pendente")
+        self.assertEqual(compra.status, "recebida")
 
         response = self.client.post(reverse("compra_criar"), {})
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.status_code, 403)
         self.assertEqual(Compra.objects.count(), 1)
         self.assertEqual(self.client.get(reverse("compra_detalhe", args=[compra.pk])).status_code, 200)
+
+        pendente = self.compra_com_itens([self.item(self.outro_produto, "L-JIB")])
+        response = self.client.post(reverse("compra_cancelar", args=[pendente.pk]))
+        self.assertEqual(response.status_code, 403)
+        pendente.refresh_from_db()
+        self.assertEqual(pendente.status, "pendente")
 
     def test_recebimento_exige_post(self):
         compra = self.compra_com_itens([self.item(self.produto, "L-SAM")])

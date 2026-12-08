@@ -18,6 +18,6 @@ class TopbarTests(TestCase):
         )
         self.client.force_login(user)
 
-        response = self.client.get("/")
+        response = self.client.get("/inicio/")
 
         self.assertContains(response, "global-search")

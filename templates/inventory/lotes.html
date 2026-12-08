@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="page-heading"><div><p class="eyebrow">INVENTÁRIO</p><h1>Controle de lotes</h1><p class="muted">Acompanhe saldo, entrada e validade de cada lote.</p></div><a class="btn primary" href="{% url 'estoque_lote_entrada' %}">＋ Entrada de lote</a></div>
+<div class="page-heading"><div><p class="eyebrow">INVENTÁRIO</p><h1>Controle de lotes</h1><p class="muted">Acompanhe saldo, entrada e validade de cada lote.</p></div>{% if is_gerente %}<a class="btn primary" href="{% url 'estoque_lote_entrada' %}">＋ Entrada de lote</a>{% endif %}</div>
 <div class="panel"><form method="get" class="lot-filter-form">
 <label>Produto<select name="produto"><option value="">Todos os produtos</option>{% for p in produtos %}<option value="{{ p.pk }}" {% if produto_filtro == p.pk|stringformat:"s" %}selected{% endif %}>{{ p.nome }}</option>{% endfor %}</select></label>
 <label>Situação<select name="situacao"><option value="">Todas</option><option value="com_saldo" {% if situacao_filtro == "com_saldo" %}selected{% endif %}>Com saldo</option><option value="proximo_vencimento" {% if situacao_filtro == "proximo_vencimento" %}selected{% endif %}>Próximo do vencimento</option><option value="vencido" {% if situacao_filtro == "vencido" %}selected{% endif %}>Vencido</option><option value="sem_saldo" {% if situacao_filtro == "sem_saldo" %}selected{% endif %}>Sem saldo</option></select></label>

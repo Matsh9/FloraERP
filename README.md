@@ -37,22 +37,20 @@ python manage.py migrate
 
 Linux/macOS: crie o ambiente com `python -m venv .venv` e ative-o com `source .venv/bin/activate`; depois execute os demais comandos acima.
 
-### Criar usuário e iniciar
+### Dados e usuário de demonstração
 
-No ambiente de demonstração preparado, use:
-
-- **Usuário:** `ifsp`
-- **Senha:** `Flor@1234`
-
-Essas credenciais são somente para demonstração; altere a senha antes de qualquer uso real. Uma instalação nova não cria usuários automaticamente. Se a conta `ifsp` ainda não existir, crie-a como superusuário:
+Execute o comando de demonstração para criar dados fictícios e o usuário:
 
 ```powershell
-python manage.py createsuperuser --username ifsp
+python manage.py seed_demo
 ```
 
-Quando solicitado, informe `Flor@1234` como senha no ambiente de demonstração ou escolha uma senha forte e exclusiva para outro ambiente. O Django pode alertar sobre a segurança da senha.
+- **Usuário:** `roberto`
+- **Senha:** `Roberto@1234`
 
-Inicie o servidor local:
+Essas credenciais são somente para demonstração; troque a senha antes de qualquer uso real. O comando pode ser executado novamente sem duplicar os dados e não redefine a senha de um usuário `roberto` existente.
+
+Para criar um gerente em uma instalação local, use `python manage.py createsuperuser`. Inicie o servidor local:
 
 ```powershell
 python manage.py runserver
@@ -60,17 +58,9 @@ python manage.py runserver
 
 Abra <http://127.0.0.1:8000/>. A tela de login fica em `/accounts/login/` e a administração do Django em `/admin/`.
 
-Para criar dados fictícios de produtos e clientes para testar a aplicação:
-
-```powershell
-python manage.py seed_demo
-```
-
-O comando `seed_demo` pode ser executado novamente sem duplicar os registros de demonstração, mas **não cria usuários**.
-
 ## Usuários e permissões
 
-O administrador é o superusuário ou um usuário do grupo `Administrador`. Ações administrativas incluem gerenciar compras, alterar status de entregas e consultar relatórios e auditoria. Os demais usuários autenticados podem consultar os módulos conforme as permissões existentes.
+O gerente é o superusuário ou pertence ao grupo `Gerente` ou `Administrador` (mantido para compatibilidade). Os demais usuários autenticados são funcionários. O comando `seed_demo` cria os grupos `Gerente` e `Funcionário`.
 
 ## Testes
 
