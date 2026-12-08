@@ -1,6 +1,16 @@
 from django.contrib import admin
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 
+from .admin_groups import PerfilGroupAdmin
 from .models import RegistroAuditoria
+from .admin_users import PerfilUserAdmin
+
+
+admin.site.unregister(get_user_model())
+admin.site.register(get_user_model(), PerfilUserAdmin)
+admin.site.unregister(Group)
+admin.site.register(Group, PerfilGroupAdmin)
 
 
 @admin.register(RegistroAuditoria)

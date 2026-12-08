@@ -16,7 +16,7 @@ ALLOWED_HOSTS = [host.strip() for host in _hosts_env.split(",") if host.strip()]
 _csrf_env = os.getenv("DJANGO_CSRF_TRUSTED_ORIGINS", "")
 CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in _csrf_env.split(",") if origin.strip()]
 INSTALLED_APPS = [
-    "django.contrib.admin","django.contrib.auth","django.contrib.contenttypes",
+    "apps.core.admin_config.FloraAdminConfig","django.contrib.auth","django.contrib.contenttypes",
     "django.contrib.sessions","django.contrib.messages","django.contrib.staticfiles",
     "apps.core","apps.accounts","apps.catalog","apps.customers","apps.inventory",
     "apps.sales","apps.deliveries","apps.reports","apps.suppliers","apps.purchases",

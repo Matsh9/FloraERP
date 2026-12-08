@@ -1,0 +1,159 @@
+:root {
+  --flora-forest: #163d31;
+  --flora-green: #2c7a5d;
+  --flora-pale: #edf7ef;
+  --flora-ink: #1f2b2b;
+  --flora-muted: #5a6963;
+  --flora-line: #e2e9e3;
+}
+
+body {
+  color: var(--flora-ink);
+  background: #f5f7f4;
+}
+
+#header {
+  padding: 14px 28px;
+  background: var(--flora-forest);
+}
+
+#branding #site-name {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+}
+
+#site-name a {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  color: #fff;
+}
+
+#site-name small {
+  display: block;
+  margin-top: 2px;
+  color: #d7e8dd;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.flora-admin-mark {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 10px;
+  background: #dfeee5;
+  color: var(--flora-forest);
+}
+
+#user-tools {
+  padding-top: 10px;
+  color: #e6f0e9;
+}
+
+#user-tools a:focus,
+#user-tools a:hover {
+  color: #fff;
+  border-bottom-color: #fff;
+}
+
+div.breadcrumbs {
+  padding: 12px 28px;
+  background: #fff;
+  color: var(--flora-muted);
+  border-bottom: 1px solid var(--flora-line);
+}
+
+#content {
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: 28px;
+}
+
+#content h1 {
+  color: var(--flora-forest);
+  font-size: 25px;
+  font-weight: 600;
+}
+
+.module,
+.inline-group {
+  overflow: hidden;
+  border: 1px solid var(--flora-line);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgb(22 61 49 / 5%);
+}
+
+.module h2,
+.module caption,
+.inline-group h2 {
+  background: var(--flora-pale);
+  color: var(--flora-forest);
+  font-weight: 600;
+}
+
+.aligned label {
+  color: var(--flora-ink);
+  font-weight: 600;
+}
+
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  max-width: 100%;
+  border-color: #b7c5bc;
+  border-radius: 7px;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--flora-green);
+  outline: 2px solid rgb(44 122 93 / 18%);
+}
+
+.button,
+input[type="submit"],
+input[type="button"],
+button,
+.submit-row input {
+  border-radius: 7px;
+  font-weight: 600;
+}
+
+.button.default,
+input[type="submit"].default,
+.submit-row input.default {
+  background: var(--flora-green);
+}
+
+.button.default:hover,
+input[type="submit"].default:hover,
+.submit-row input.default:hover {
+  background: #21634a;
+}
+
+.selector {
+  max-width: 100%;
+}
+
+.selector-chosen h2 {
+  background: var(--flora-pale);
+}
+
+@media (max-width: 767px) {
+  #header {
+    padding: 12px 16px;
+  }
+
+  #content {
+    padding: 18px 14px;
+  }
+
+  div.breadcrumbs {
+    padding: 10px 16px;
+  }
+}
