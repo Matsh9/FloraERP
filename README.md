@@ -1,113 +1,228 @@
-# FloraERP — Gestão Botânica
+# FloraERP
 
-ERP web para floriculturas, desenvolvido com Django e interface em português brasileiro. O sistema reúne catálogo, estoque, compras, vendas, clientes, fornecedores, entregas e relatórios em um único painel.
+Sistema de gestão (ERP) para floricultura, desenvolvido como trabalho acadêmico. Cobre catálogo, estoque por lote, vendas, compras, fornecedores, clientes e entregas, com painel e relatórios.
+
+> **Aviso:** projeto de faculdade. As credenciais e os dados deste repositório são fictícios e destinados apenas a demonstração.
+
+## Sumário
+
+- [Funcionalidades](#funcionalidades)
+- [Tecnologias](#tecnologias)
+- [Estrutura do projeto](#estrutura-do-projeto)
+- [Instalação local](#instalação-local)
+- [Configuração do banco de dados](#configuração-do-banco-de-dados)
+- [Dados de demonstração (seed)](#dados-de-demonstração-seed)
+- [Credenciais de demonstração](#credenciais-de-demonstração)
+- [Perfis de acesso](#perfis-de-acesso)
+- [Testes](#testes)
+- [Deploy (Vercel + Neon)](#deploy-vercel--neon)
+- [Problemas comuns](#problemas-comuns)
+- [Documentação adicional](#documentação-adicional)
+- [Autores](#autores)
 
 ## Funcionalidades
 
-- **Catálogo:** produtos, categorias, kits e fichas botânicas.
-- **Estoque:** lotes, validade, movimentações, perdas e alertas de estoque mínimo e vencimento.
-- **Compras:** registro de compras de fornecedores e recebimento transacional com atualização de estoque.
-- **Vendas e PDV:** vendas, pagamentos, pedidos personalizados, histórico e cancelamentos com rastreabilidade de lotes.
-- **Clientes e fornecedores:** cadastro e consulta de contatos.
-- **Entregas:** acompanhamento e transições de status.
-- **Painel e relatórios:** indicadores operacionais e financeiros, relatórios gerenciais e exportação CSV.
-- **Pesquisa global:** busca de produtos, clientes, fornecedores, pedidos e lotes.
-- **Auditoria:** histórico de atividades do sistema, restrito a administradores.
-- **Guia de cuidados:** prepara uma mensagem para abrir no WhatsApp.
+| Módulo | O que faz |
+|---|---|
+| `catalog` | Produtos, categorias, fichas botânicas e kits |
+| `inventory` | Estoque por lote, validade, movimentações, alertas de estoque mínimo e de vencimento, registro de perdas (murcho, quebrado, danificado) |
+| `sales` | PDV, pedido personalizado, pagamentos (Pix, cartão, dinheiro e misto), descontos, comprovante, histórico de status, alocação de lotes por pedido, cancelamento com estorno de estoque e de pagamento |
+| `reports` | Relatórios |
+| `purchases` | Compras de fornecedores, recebimento que gera lotes, cancelamento |
+| `suppliers` | Cadastro de fornecedores |
+| `customers` | Cadastro de clientes |
+| `deliveries` | Entregas (pendente, em rota, entregue) |
+| `accounts` | Autenticação e contas de usuário |
+| `core` | Perfis (Gerente e Funcionário), permissões, dashboard, relatórios, busca, personalização do `/admin/` e registro de auditoria das ações |
 
-## Requisitos
+O estoque de cada produto é sempre a soma dos saldos dos seus lotes.
 
-- Python 3.10 ou superior, compatível com Django 5.2.
-- Dependências listadas em `requirements.txt`.
-- SQLite para desenvolvimento ou um banco persistente configurado por `DATABASE_URL`.
+## Tecnologias
 
-Por padrão, o projeto usa SQLite no arquivo `db.sqlite3`. Para produção, configure um banco persistente, como PostgreSQL.
+- Python 3.13
+- Django 5.2
+- PostgreSQL (Neon) em produção, via `psycopg` 3; SQLite em desenvolvimento local
+- WhiteNoise (arquivos estáticos)
+- django-cors-headers
+- Vercel para hospedagem
+
+## Estrutura do projeto
+
+```
+FloraERP/
+├── manage.py
+├── requirements.txt
+├── .env.example              # variáveis de ambiente esperadas
+├── .gitignore
+├── config/                   # settings, urls, wsgi/asgi e páginas de erro
+├── apps/
+│   ├── accounts/             # contas de usuário
+│   ├── catalog/              # produtos, categorias, fichas, kits
+│   ├── core/                 # perfis, permissões, auditoria, admin, busca, seeds
+│   │   └── management/commands/
+│   │       └── seed_apresentacao.py
+│   ├── customers/            # clientes
+│   ├── deliveries/           # entregas
+│   ├── inventory/            # lotes, movimentações e alertas
+│   ├── purchases/            # compras
+│   ├── reports/              # relatórios
+│   ├── sales/                # vendas, PDV e pedido personalizado
+│   └── suppliers/            # fornecedores
+├── templates/                # HTML por app (base, admin, errors, registration…)
+├── static/                   # css/ e js/
+└── docs/                     # documentação técnica
+```
+
+Cada app segue o padrão Django: `models.py`, `views.py`, `urls.py`, `forms.py`, `admin.py` e `migrations/`. As regras de negócio de estoque, vendas, compras e relatórios ficam em `services.py`.
 
 ## Instalação local
 
-No Windows PowerShell, na pasta do projeto:
+Os comandos abaixo são para PowerShell (Windows).
 
 ```powershell
-py -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-python manage.py check
+git clone https://github.com/Matsh9/FloraERP.git
+cd FloraERP
+
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+
+pip install -r requirements.txt
+
 python manage.py migrate
+python manage.py seed_apresentacao
+python manage.py createsuperuser
+python manage.py runserver
 ```
 
-Linux/macOS: crie o ambiente com `python -m venv .venv` e ative-o com `source .venv/bin/activate`; depois execute os demais comandos acima.
+Acesse `http://127.0.0.1:8000/`. O painel administrativo fica em `/admin/`.
 
-### Dados e usuário de demonstração
+Sem a variável `DATABASE_URL`, o sistema usa o arquivo local `db.sqlite3`.
 
-Execute o comando de demonstração para criar dados fictícios e o usuário:
+## Configuração do banco de dados
+
+O arquivo `.env.example` lista as variáveis de ambiente esperadas pelo projeto.
+
+Para usar PostgreSQL (por exemplo, o Neon), defina `DATABASE_URL` antes de rodar qualquer comando.
+
+PowerShell (use **aspas simples**; aspas duplas fazem o `$` da senha ser interpretado):
 
 ```powershell
-python manage.py seed_demo
+$env:DATABASE_URL = 'postgresql://USUARIO:SENHA@HOST/BANCO?sslmode=require'
 ```
 
-- **Usuário:** `roberto`
-- **Senha:** `Roberto@1234`
+Bash:
 
-Essas credenciais são somente para demonstração; troque a senha antes de qualquer uso real. O comando pode ser executado novamente sem duplicar os dados e não redefine a senha de um usuário `roberto` existente.
+```bash
+export DATABASE_URL='postgresql://USUARIO:SENHA@HOST/BANCO?sslmode=require'
+```
 
-### Dados para apresentação
+Regras:
 
-Para uma demonstração completa (22 produtos, 12 clientes, cerca de 50 vendas nos últimos 30 dias, compras, entregas, perdas e alertas de estoque e validade):
+- Nunca faça commit da string de conexão nem de arquivos `.env`. Ela contém a senha do banco.
+- Senhas com `@ # / : % ?` precisam ser codificadas na URL (`%40 %23 %2F %3A %25 %3F`).
+- A variável vale apenas para a janela do terminal em que foi definida.
+- Rode `python manage.py migrate` antes de qualquer outro comando em um banco novo. Sem isso aparece o erro `relation "inventory_lote" does not exist`.
+
+## Dados de demonstração (seed)
+
+O comando `seed_apresentacao` popula o sistema usando os próprios serviços (estoque, vendas e compras), para que painel e relatórios fiquem coerentes.
 
 ```powershell
 python manage.py seed_apresentacao
 ```
 
-- Cria os usuários `gerente` (senha `Gerente@1234`), `roberto` e `ana`, todos fictícios.
-- Usa os serviços do sistema, então estoque, lotes e relatórios ficam consistentes. As datas são relativas ao dia da execução.
-- Recusa rodar se já existirem pedidos no banco; use `--forcar` apenas se aceitar duplicar vendas. Defina outra senha com `--senha-gerente`.
-- Use somente em banco de demonstração, nunca em produção real.
+O que ele gera:
 
-Para criar um gerente em uma instalação local, use `python manage.py createsuperuser`. Inicie o servidor local:
+| Item | Quantidade |
+|---|---|
+| Produtos / categorias | 22 / 4 |
+| Fichas botânicas / kits | 8 / 2 |
+| Clientes / fornecedores | 12 / 4 |
+| Pedidos (últimos 30 dias, 3 cancelados com estorno) | 51 |
+| Compras (3 recebidas, 1 pendente, 1 cancelada) | 5 |
+| Entregas | 11 |
+| Produtos com estoque no mínimo ou abaixo | 3 |
+| Lote vencido com saldo | 1 |
+| Perdas registradas | 4 |
 
-```powershell
-python manage.py runserver
-```
+Observações:
 
-Abra <http://127.0.0.1:8000/>. A tela de login fica em `/accounts/login/` e a administração do Django em `/admin/`.
+- As datas são relativas ao dia da execução. Rode o seed no dia da apresentação ou perto dele.
+- Os lotes de flores vencem em 8 a 13 dias. O alerta de vencimento desaparece depois disso. Para refazer, limpe os dados e rode o seed de novo.
+- O comando recusa rodar se já existirem pedidos. A opção `--forcar` ignora a trava e duplica vendas.
+- `--senha-gerente` define a senha do usuário `gerente`.
+- No fim, o comando confere que o estoque de cada produto bate com a soma dos lotes.
+- O seed roda em uma única transação: se falhar, nada é gravado.
+- Contra um banco remoto, a duração depende da latência. Com ~144 ms por query, levou cerca de 15 minutos.
+- Não rode em um banco com dados reais.
 
-## Usuários e permissões
+## Credenciais de demonstração
 
-O gerente é o superusuário ou pertence ao grupo `Gerente` ou `Administrador` (mantido para compatibilidade). Os demais usuários autenticados são funcionários. O comando `seed_demo` cria os grupos `Gerente` e `Funcionário`.
+| Usuário | Senha | Perfil |
+|---|---|---|
+| `admin` | `1234` | Superusuário (acesso completo ao `/admin/`) |
+| `gerente` | `Gerente@1234` | Gerente |
+| `roberto` | `Roberto@1234` | Funcionário |
+| `ana` | `Ana@12345` | Funcionário |
+
+Observações:
+
+- Os usuários `gerente`, `roberto` e `ana` são criados pelo seed. O `admin` é criado manualmente com `python manage.py createsuperuser`.
+- A senha `1234` não passa na validação padrão do Django. Ao criar, responda `y` na pergunta `Bypass password validation and create user anyway?`.
+- Essas credenciais são públicas e só servem para demonstração. Não reutilize essas senhas em nenhum outro sistema.
+
+## Perfis de acesso
+
+| Perfil | Acesso |
+|---|---|
+| Superusuário | Todo o `/admin/` |
+| Gerente | Operação completa do sistema; no `/admin/`, apenas usuários e perfis |
+| Funcionário | Operação do dia a dia, conforme as permissões do grupo |
+
+Os grupos Gerente e Funcionário são criados pela migration `core.0004_criar_grupos_gerente_funcionario`.
 
 ## Testes
 
-Execute a suíte de testes do projeto:
-
-```bash
+```powershell
 python manage.py test
 ```
 
-Para verificar a configuração:
+Há testes em `apps/core` (admin, layout, perfis, integração e seed) e em `apps/deliveries`.
 
-```bash
-python manage.py check
-```
+## Deploy (Vercel + Neon)
 
-## Configuração de produção
+1. Crie o banco no Neon e copie a connection string.
+2. Defina `DATABASE_URL` em **Settings → Environment Variables** do projeto na Vercel.
+3. Aplique as migrations a partir da sua máquina, apontando `DATABASE_URL` para o banco do Neon:
+   ```powershell
+   python manage.py migrate
+   python manage.py seed_apresentacao
+   python manage.py createsuperuser
+   ```
+4. Faça `git push` e aguarde o deploy.
+5. Alterar uma variável de ambiente na Vercel só tem efeito após um novo deploy.
 
-Configure as variáveis de ambiente:
+Os dados ficam no banco, então o seed não depende de deploy. Mudanças de código dependem.
 
-- `DJANGO_SECRET_KEY`: segredo longo, aleatório e exclusivo do ambiente.
-- `DJANGO_DEBUG=False`.
-- `DJANGO_ALLOWED_HOSTS`: deve ser definida em produção com os hosts permitidos, separados por vírgula e sem esquema ou caminho.
-- `DJANGO_CSRF_TRUSTED_ORIGINS`: origens confiáveis separadas por vírgula, incluindo `https://` quando aplicável.
-- `DATABASE_URL`: URL do banco de produção. Se omitida, o sistema usa SQLite local.
+## Problemas comuns
 
-Em produção, utilize HTTPS, banco persistente, servidor WSGI e servidor web para arquivos estáticos e mídia. Não utilize `runserver` em produção. Faça backup do banco antes de aplicar migrações e não publique `.env`, credenciais ou banco de produção no Git. O arquivo `.env.example` contém apenas valores de exemplo.
+| Sintoma | Causa | Solução |
+|---|---|---|
+| `fe_sendauth: no password supplied` | `$` na senha interpretado pelo PowerShell | Use aspas simples na `DATABASE_URL` |
+| `relation "inventory_lote" does not exist` | Migrations não aplicadas | Rode `python manage.py migrate` |
+| `Já existem pedidos neste banco` | Seed já rodou ou há pedidos de teste | Limpe os dados ou use um banco vazio (evite `--forcar`) |
+| Seed lento | Latência até o banco remoto | Aguarde; não interrompa, pois a transação é descartada |
+| Alertas de vencimento sumiram | Lotes do seed venceram | Limpe os dados e rode o seed de novo |
 
-Consulte [docs/auditoria-validacoes-testes-implantacao.md](docs/auditoria-validacoes-testes-implantacao.md) para o procedimento detalhado de auditoria, validação, testes e implantação.
+## Documentação adicional
 
-## Observações operacionais
+| Arquivo | Assunto |
+|---|---|
+| [`docs/controle-de-lotes.md`](docs/controle-de-lotes.md) | Controle de estoque por lotes |
+| [`docs/auditoria-validacoes-testes-implantacao.md`](docs/auditoria-validacoes-testes-implantacao.md) | Auditoria, validações, testes e implantação |
 
-- Compras pendentes não podem ser editadas: cancele e recrie a compra. Compras recebidas não têm estorno automático.
-- O guia do WhatsApp prepara a mensagem, mas o envio é feito pelo usuário; não há envio automático pela API da Meta.
-- Os alertas de validade incluem lotes vencidos e lotes com vencimento nos próximos 30 dias.
-- A auditoria não deve armazenar senhas, tokens, dados de cartão ou conteúdo integral de formulários.
+## Autores
 
-Para detalhes sobre as regras de estoque por lote e validade, consulte [docs/controle-de-lotes.md](docs/controle-de-lotes.md).
+Desenvolvido por Matsh9 como trabalho de faculdade.
+
+<!-- Se desejar, acrescente: curso, disciplina, instituição, professor e ano. -->
