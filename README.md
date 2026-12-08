@@ -50,6 +50,19 @@ python manage.py seed_demo
 
 Essas credenciais são somente para demonstração; troque a senha antes de qualquer uso real. O comando pode ser executado novamente sem duplicar os dados e não redefine a senha de um usuário `roberto` existente.
 
+### Dados para apresentação
+
+Para uma demonstração completa (22 produtos, 12 clientes, cerca de 50 vendas nos últimos 30 dias, compras, entregas, perdas e alertas de estoque e validade):
+
+```powershell
+python manage.py seed_apresentacao
+```
+
+- Cria os usuários `gerente` (senha `Gerente@1234`), `roberto` e `ana`, todos fictícios.
+- Usa os serviços do sistema, então estoque, lotes e relatórios ficam consistentes. As datas são relativas ao dia da execução.
+- Recusa rodar se já existirem pedidos no banco; use `--forcar` apenas se aceitar duplicar vendas. Defina outra senha com `--senha-gerente`.
+- Use somente em banco de demonstração, nunca em produção real.
+
 Para criar um gerente em uma instalação local, use `python manage.py createsuperuser`. Inicie o servidor local:
 
 ```powershell
