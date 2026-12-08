@@ -7,36 +7,6 @@ from django.utils import timezone
 from django.db.models import Q
 
 
-def migrar_saldos_legados(apps, schema_editor):
-    Produto = apps.get_model("catalog", "Produto")
-    Lote = apps.get_model("inventory", "Lote")
-    Movimentacao = apps.get_model("inventory", "MovimentacaoEstoque")
-    banco = schema_editor.connection.alias
-    hoje = timezone.localdate()
-    for produto in Produto.objects.using(banco).all().iterator():
-        saldo = produto.estoque or 0
-        if saldo < 0:
-            raise RuntimeError(f"Produto {produto.pk} possui estoque negativo ({saldo}); corrija o saldo antes de migrar para lotes.")
-        if saldo > 0:
-            observacao = "Saldo existente convertido na implantação do controle por lotes. Data registrada é a data da conversão; validade histórica desconhecida."
-            lote = Lote.objects.using(banco).create(
-                produto_id=produto.pk,
-                codigo=f"LEGADO-{produto.pk}",
-                quantidade_inicial=saldo,
-                quantidade_disponivel=saldo,
-                data_entrada=hoje,
-                data_validade=None,
-                custo_unitario=produto.custo_aquisicao or 0,
-                observacao=observacao,
-                legado=True,
-            )
-            Movimentacao.objects.using(banco).create(
-                produto_id=produto.pk, lote_id=lote.pk, tipo="ajuste", quantidade=saldo,
-                saldo_anterior=0, saldo_posterior=saldo, referencia="MIGRACAO-LOTES",
-                observacao=observacao, usuario_id=None,
-            )
-
-
 class Migration(migrations.Migration):
     dependencies = [
         ("catalog", "0005_produto_estoque_nao_negativo"),
@@ -72,5 +42,4 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(model_name="lote", constraint=models.CheckConstraint(condition=Q(("quantidade_disponivel__lte", models.F("quantidade_inicial"))), name="lote_saldo_ate_inicial")),
         migrations.AddConstraint(model_name="lote", constraint=models.CheckConstraint(condition=Q(("custo_unitario__gte", 0)), name="lote_custo_nao_negativo")),
         migrations.AddConstraint(model_name="lote", constraint=models.CheckConstraint(condition=Q(("data_validade__isnull", True)) | Q(("data_validade__gte", models.F("data_entrada"))), name="lote_validade_apos_entrada")),
-        migrations.RunPython(migrar_saldos_legados, migrations.RunPython.noop),
     ]
