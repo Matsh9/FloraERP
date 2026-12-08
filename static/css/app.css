@@ -317,6 +317,8 @@ p { margin: 0 0 8px; }
 .panel p { margin: 0 0 8px; }
 .panel ol { margin: 0; padding-left: 20px; }
 .panel ol li { margin-bottom: 8px; }
+.alert-section-title { padding: 18px 18px 0; }
+.panel.alert-second-section { margin-top: 20px; }
 .panel-heading {
   display: flex; align-items: center; justify-content: space-between;
   flex-wrap: wrap; gap: 12px; margin-bottom: 16px;
@@ -456,12 +458,16 @@ input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; margin:
 .checkbox-field label { order: 2; }
 
 .filter-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-bottom: 16px; }
+.filter-bar.audit-filters { gap: 10px; margin: 18px 0; }
 .filter-bar input, .filter-bar select { width: auto; min-width: 160px; flex: 0 1 200px; }
 .filter-bar input[name="q"], .filter-bar input[type="search"] { flex: 1 1 240px; }
 .filter-bar label { flex: 0 1 200px; }
 .filter-bar label input { width: 100%; flex: none; }
+.filter-bar .audit-user-filter { max-width: 130px; }
 .filter-bar .btn { align-self: flex-end; }
 .panel > .filter-bar:last-child { margin-bottom: 0; }
+.pagination { display: flex; gap: 12px; align-items: center; margin-top: 18px; }
+.lot-filter-form { display: flex; gap: 12px; flex-wrap: wrap; padding: 18px; }
 
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; }
 .form-grid.compact { gap: 12px; }
@@ -597,8 +603,9 @@ td :where(input, select) { min-height: 36px; min-width: 96px; }
   margin: 16px 0 0; padding-top: 16px; border-top: 1px solid var(--line);
 }
 .cancel-form { margin-top: 24px; }
+.purchase-cancel-form { margin-top: 10px; }
 .loss-preview {
-  padding: 12px 16px; border-radius: var(--r-control);
+  display: none; margin-top: 18px; padding: 12px 16px; border-radius: var(--r-control);
   background: var(--warn-bg); color: var(--warn-ink); font-weight: 500;
 }
 

@@ -18,7 +18,7 @@
     <p><strong>Observação:</strong> {{ compra.observacao|default:"—" }}</p>
     {% if pode_gerir and compra.status == "pendente" %}
       <form method="post" action="{% url 'compra_receber' compra.pk %}">{% csrf_token %}<button class="btn primary full" data-confirm="Confirmar o recebimento desta compra?">Confirmar recebimento</button></form>
-      <form method="post" action="{% url 'compra_cancelar' compra.pk %}" style="margin-top:10px">{% csrf_token %}<button class="btn danger full" data-confirm="Cancelar esta compra?">Cancelar compra</button></form>
+      <form method="post" action="{% url 'compra_cancelar' compra.pk %}" class="purchase-cancel-form">{% csrf_token %}<button class="btn danger full" data-confirm="Cancelar esta compra?">Cancelar compra</button></form>
     {% endif %}
   </article>
 </div>
