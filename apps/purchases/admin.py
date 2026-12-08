@@ -20,6 +20,9 @@ class ItemCompraInline(admin.TabularInline):
 class CompraAdmin(admin.ModelAdmin):
     list_display = ("id", "fornecedor", "numero_documento", "data_compra", "status", "criado_em")
     list_filter = ("status", "data_compra")
+    list_select_related = ("fornecedor",)
+    date_hierarchy = "data_compra"
+    list_per_page = 30
     search_fields = ("fornecedor__razao_social", "fornecedor__nome_fantasia", "numero_documento")
     readonly_fields = tuple(field.name for field in Compra._meta.fields)
     inlines = [ItemCompraInline]

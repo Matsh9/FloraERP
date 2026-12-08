@@ -23,6 +23,9 @@ class RegistroAuditoriaAdmin(admin.ModelAdmin):
         "caminho", "endereco_ip", "user_agent", "status_http", "criado_em",
     )
     ordering = ("-criado_em", "-pk")
+    date_hierarchy = "criado_em"
+    list_select_related = ("usuario",)
+    list_per_page = 50
 
     def has_add_permission(self, request):
         return False

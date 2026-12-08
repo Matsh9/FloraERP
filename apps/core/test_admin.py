@@ -114,3 +114,51 @@ class AdminUsuariosTests(TestCase):
         resposta = self.client.get(reverse("admin:index"))
 
         self.assertNotEqual(resposta.status_code, 200)
+
+
+class AdminPainelTests(TestCase):
+    def setUp(self):
+        user_model = get_user_model()
+        self.gerente = user_model.objects.create_user(username="gerente-painel", password="SenhaForte123!")
+        self.gerente.groups.add(Group.objects.get_or_create(name="Gerente")[0])
+        self.superuser = user_model.objects.create_superuser(
+            username="root-painel", password="SenhaForte123!", email="root@example.com"
+        )
+
+    def test_gerente_ve_indicadores_de_equipe_sem_dados_operacionais(self):
+        self.client.force_login(self.gerente)
+        resposta = self.client.get(reverse("admin:index"))
+
+        self.assertContains(resposta, "Usuários ativos")
+        self.assertContains(resposta, "Sem perfil")
+        self.assertContains(resposta, "Novo usuário")
+        self.assertNotContains(resposta, "Estoque baixo")
+        self.assertNotContains(resposta, "Catálogo")
+
+    def test_superusuario_ve_indicadores_operacionais(self):
+        self.client.force_login(self.superuser)
+        resposta = self.client.get(reverse("admin:index"))
+
+        self.assertContains(resposta, "Pedidos hoje")
+        self.assertContains(resposta, "Estoque baixo")
+        self.assertContains(resposta, "Lotes vencendo")
+
+    def test_listagens_do_admin_renderizam_para_superusuario(self):
+        self.client.force_login(self.superuser)
+        nomes = [
+            "catalog_categoria", "catalog_produto", "catalog_kit", "catalog_fichabotanica",
+            "customers_cliente", "deliveries_entrega", "sales_pedido",
+            "inventory_lote", "inventory_movimentacaoestoque", "inventory_perdaestoque",
+            "purchases_compra", "suppliers_fornecedor", "core_registroauditoria",
+            "auth_user", "auth_group",
+        ]
+        for nome in nomes:
+            with self.subTest(nome=nome):
+                resposta = self.client.get(reverse(f"admin:{nome}_changelist"))
+                self.assertEqual(resposta.status_code, 200)
+
+    def test_pedidos_sao_somente_consulta_no_admin(self):
+        self.client.force_login(self.superuser)
+        resposta = self.client.get(reverse("admin:sales_pedido_add"))
+
+        self.assertEqual(resposta.status_code, 403)

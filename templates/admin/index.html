@@ -1,0 +1,105 @@
+{% extends "admin/index.html" %}
+{% load i18n static %}
+
+{% block content %}
+<div id="content-main" class="flora-home">
+
+  <section class="flora-hero">
+    <div>
+      <h2>Olá, {{ user.get_short_name|default:user.get_username }}</h2>
+      <p>
+        {% if eh_gerente_restrito %}Gerencie as pessoas e os perfis de acesso da floricultura.{% else %}Visão geral do sistema e atalhos de administração.{% endif %}
+      </p>
+    </div>
+    <div class="flora-hero-actions">
+      <a class="flora-btn flora-btn-primary" href="{% url 'admin:auth_user_add' %}">Novo usuário</a>
+      <a class="flora-btn" href="{% url 'admin:auth_user_changelist' %}">Ver usuários</a>
+      <a class="flora-btn" href="{% url 'inicio' %}">Voltar ao sistema</a>
+    </div>
+  </section>
+
+  <section aria-labelledby="flora-equipe-titulo">
+    <h2 class="flora-section-title" id="flora-equipe-titulo">Equipe</h2>
+    <div class="flora-kpis">
+      {% for item in indicadores_equipe %}
+        <div class="flora-kpi flora-tom-{{ item.tom }}">
+          <span class="flora-kpi-label">{{ item.rotulo }}</span>
+          <strong class="flora-kpi-value">{{ item.valor }}</strong>
+          <span class="flora-kpi-detail">{{ item.detalhe }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  {% if indicadores_operacao %}
+  <section aria-labelledby="flora-operacao-titulo">
+    <h2 class="flora-section-title" id="flora-operacao-titulo">Operação</h2>
+    <div class="flora-kpis">
+      {% for item in indicadores_operacao %}
+        <div class="flora-kpi flora-tom-{{ item.tom }}">
+          <span class="flora-kpi-label">{{ item.rotulo }}</span>
+          <strong class="flora-kpi-value">{{ item.valor }}</strong>
+          <span class="flora-kpi-detail">{{ item.detalhe }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  <section aria-labelledby="flora-cadastros-titulo">
+    <h2 class="flora-section-title" id="flora-cadastros-titulo">Cadastros</h2>
+    {% if app_list %}
+      <div class="flora-apps">
+        {% for app in app_list %}
+          <div class="flora-app-card" id="app-{{ app.app_label }}">
+            <h3><a href="{{ app.app_url }}">{{ app.name }}</a></h3>
+            <ul>
+              {% for model in app.models %}
+                <li>
+                  {% if model.admin_url %}
+                    <a class="flora-model-link" href="{{ model.admin_url }}">{{ model.name }}</a>
+                  {% else %}
+                    <span class="flora-model-link">{{ model.name }}</span>
+                  {% endif %}
+                  <span class="flora-model-actions">
+                    {% if model.add_url %}<a href="{{ model.add_url }}" title="Adicionar {{ model.name }}">+ Novo</a>{% endif %}
+                  </span>
+                </li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="flora-empty">Você não tem permissão para visualizar ou editar nada.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+
+{% block sidebar %}
+<div id="content-related" class="flora-recent">
+  <div class="module" id="recent-actions-module">
+    <h2>Ações recentes</h2>
+    {% load log %}
+    {% get_admin_log 8 as admin_log for_user user %}
+    {% if not admin_log %}
+      <p class="flora-empty">Nenhuma ação registrada.</p>
+    {% else %}
+      <ul class="actionlist">
+        {% for entry in admin_log %}
+          <li class="{% if entry.is_addition %}addlink{% endif %}{% if entry.is_change %}changelink{% endif %}{% if entry.is_deletion %}deletelink{% endif %}">
+            {% if entry.is_deletion or not entry.get_admin_url %}
+              {{ entry.object_repr }}
+            {% else %}
+              <a href="{{ entry.get_admin_url }}">{{ entry.object_repr }}</a>
+            {% endif %}
+            <br>
+            {% if entry.content_type %}<span class="mini quiet">{{ entry.content_type.name|capfirst }}</span>{% else %}<span class="mini quiet">Outro</span>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

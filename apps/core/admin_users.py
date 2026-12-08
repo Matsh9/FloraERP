@@ -1,5 +1,11 @@
+from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import Group
+from django.utils import timezone
+from django.utils.dateformat import format as date_format
+from django.utils.html import format_html_join
+
+from apps.core.admin_utils import badge
 
 from apps.core.permissions import is_gerente
 
@@ -54,7 +60,7 @@ class PerfilUserAdmin(UserAdmin):
         return super().has_delete_permission(request, obj)
 
     def get_queryset(self, request):
-        users = super().get_queryset(request)
+        users = super().get_queryset(request).prefetch_related("groups")
         if is_gerente(request.user) and not request.user.is_superuser:
             users = users.filter(is_staff=False, is_superuser=False)
         return users
@@ -73,8 +79,29 @@ class PerfilUserAdmin(UserAdmin):
 
     def get_list_display(self, request):
         if is_gerente(request.user) and not request.user.is_superuser:
-            return ("username", "first_name", "last_name", "email", "is_active")
+            return ("username", "nome_completo", "email", "perfis", "situacao", "ultimo_acesso")
         return super().get_list_display(request)
+
+    @admin.display(description="Nome", ordering="first_name")
+    def nome_completo(self, obj):
+        return obj.get_full_name() or "—"
+
+    @admin.display(description="Perfil")
+    def perfis(self, obj):
+        nomes = [grupo.name for grupo in obj.groups.all()]
+        if not nomes:
+            return badge("Sem perfil", "alerta")
+        return format_html_join(" ", "{}", ((badge(nome, "info"),) for nome in nomes))
+
+    @admin.display(description="Último acesso", ordering="last_login")
+    def ultimo_acesso(self, obj):
+        if not obj.last_login:
+            return "Nunca"
+        return date_format(timezone.localtime(obj.last_login), "d/m/Y H:i")
+
+    @admin.display(description="Situação", ordering="is_active")
+    def situacao(self, obj):
+        return badge("Ativo", "ok") if obj.is_active else badge("Inativo")
 
     def get_list_filter(self, request):
         if is_gerente(request.user) and not request.user.is_superuser:

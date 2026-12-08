@@ -157,3 +157,268 @@ input[type="submit"].default:hover,
     padding: 10px 16px;
   }
 }
+
+/* ==========================================================
+   FloraERP · Administração — painel e listagens (v2)
+   ========================================================== */
+
+/* Paleta única do admin (tema claro, coerente com o app). */
+html,
+html:not([data-theme="light"]),
+html[data-theme="dark"] {
+  color-scheme: light;
+  --primary: #163d31;
+  --secondary: #2c7a5d;
+  --accent: #2c7a5d;
+  --primary-fg: #fff;
+  --body-fg: #1f2b2b;
+  --body-bg: #f5f7f4;
+  --body-quiet-color: #5a6963;
+  --body-loud-color: #163d31;
+  --header-color: #e6f0e9;
+  --header-branding-color: #fff;
+  --header-bg: #163d31;
+  --header-link-color: #fff;
+  --breadcrumbs-fg: #5a6963;
+  --breadcrumbs-link-fg: #21634a;
+  --breadcrumbs-bg: #fff;
+  --link-fg: #21634a;
+  --link-hover-color: #163d31;
+  --link-selected-fg: #163d31;
+  --hairline-color: #e2e9e3;
+  --border-color: #d2dcd5;
+  --darkened-bg: #f0f5f1;
+  --selected-bg: #edf7ef;
+  --selected-row: #fcefd1;
+  --button-fg: #fff;
+  --button-bg: #2c7a5d;
+  --button-hover-bg: #21634a;
+  --default-button-bg: #2c7a5d;
+  --default-button-hover-bg: #21634a;
+  --close-button-bg: #5a6963;
+  --close-button-hover-bg: #3f4a46;
+  --delete-button-bg: #b94040;
+  --delete-button-hover-bg: #952a2a;
+  --object-tools-fg: #fff;
+  --object-tools-bg: #5a6963;
+  --object-tools-hover-bg: #3f4a46;
+  --error-fg: #952a2a;
+  --message-success-bg: #e2f2e8;
+  --message-warning-bg: #fcefd1;
+  --message-error-bg: #fde7e7;
+}
+
+.theme-toggle { display: none; }
+
+/* ---------- Botões e selos reutilizáveis ---------- */
+.flora-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 9px 16px;
+  border: 1px solid var(--flora-line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--flora-forest);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.flora-btn:hover { border-color: var(--flora-green); background: var(--flora-pale); color: var(--flora-forest); }
+
+.flora-btn-primary { border-color: var(--flora-green); background: var(--flora-green); color: #fff; }
+.flora-btn-primary:hover { border-color: #21634a; background: #21634a; color: #fff; }
+
+.flora-badge {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+/* ---------- Painel inicial ---------- */
+.flora-home { display: grid; gap: 26px; }
+.dashboard #content { width: auto; }
+.dashboard #content-main { float: none; width: 100%; }
+
+.flora-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 24px;
+  border: 1px solid var(--flora-line);
+  border-radius: 14px;
+  background: linear-gradient(135deg, #fff 0%, var(--flora-pale) 100%);
+}
+
+.flora-hero h2 { margin: 0 0 4px; color: var(--flora-forest); font-size: 22px; font-weight: 600; text-transform: none; background: none; padding: 0; }
+.flora-hero p { margin: 0; color: var(--flora-muted); font-size: 14px; }
+.flora-hero-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.flora-section-title {
+  margin: 0 0 10px;
+  padding: 0;
+  background: none;
+  color: var(--flora-muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.flora-kpis { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+
+.flora-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 16px 18px;
+  border: 1px solid var(--flora-line);
+  border-left: 4px solid var(--flora-line);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgb(22 61 49 / 5%);
+}
+
+.flora-kpi-label { color: var(--flora-muted); font-size: 12px; font-weight: 600; }
+.flora-kpi-value { color: var(--flora-forest); font-size: 30px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.flora-kpi-detail { color: var(--flora-muted); font-size: 12px; }
+
+.flora-tom-ok { border-left-color: #2c7a5d; }
+.flora-tom-info { border-left-color: #5b7894; }
+.flora-tom-alerta { border-left-color: #d28d2d; }
+.flora-tom-risco { border-left-color: #d65858; }
+
+.flora-apps { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+
+.flora-app-card {
+  border: 1px solid var(--flora-line);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgb(22 61 49 / 5%);
+  overflow: hidden;
+}
+
+.flora-app-card h3 { margin: 0; padding: 12px 16px; background: var(--flora-pale); font-size: 14px; font-weight: 600; }
+.flora-app-card h3 a { color: var(--flora-forest); }
+.flora-app-card ul { margin: 0; padding: 0; list-style: none; }
+
+.flora-app-card li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--flora-line);
+}
+
+.flora-model-link { font-weight: 500; }
+.flora-model-actions a { color: var(--flora-green); font-size: 12px; font-weight: 600; }
+.flora-empty { color: var(--flora-muted); }
+
+/* ---------- Ações recentes ---------- */
+.dashboard #content-related { margin-top: 26px; float: none; width: 100%; margin-right: 0; }
+.flora-recent .module { max-width: 100%; }
+.flora-recent .actionlist { display: grid; gap: 4px; padding: 12px 16px; }
+.flora-recent .actionlist li { margin: 0; padding: 4px 0 4px 20px; }
+
+/* ---------- Listagens (changelist) ---------- */
+#changelist .results { border: 1px solid var(--flora-line); border-radius: 12px; background: #fff; overflow-x: auto; }
+#result_list { width: 100%; border: 0; }
+
+#result_list thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 10px 12px;
+  background: var(--flora-pale);
+  border-bottom: 1px solid var(--flora-line);
+  color: var(--flora-forest);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+#result_list thead th a { color: var(--flora-forest); }
+#result_list tbody td, #result_list tbody th { padding: 11px 12px; border-bottom: 1px solid var(--flora-line); vertical-align: middle; }
+#result_list tbody tr:hover td, #result_list tbody tr:hover th { background: #f7fbf8; }
+#result_list tbody tr.selected td, #result_list tbody tr.selected th { background: var(--flora-pale); }
+
+#changelist-search #searchbar { min-width: 280px; padding: 9px 12px; }
+#toolbar { padding: 14px 0; background: transparent; border: 0; }
+
+#changelist-filter {
+  border: 1px solid var(--flora-line);
+  border-radius: 12px;
+  background: #fff;
+  overflow: hidden;
+}
+
+#changelist-filter h2 { background: var(--flora-pale); color: var(--flora-forest); font-size: 12px; letter-spacing: 0.04em; }
+#changelist-filter h3 { color: var(--flora-forest); font-size: 13px; }
+#changelist-filter li.selected a { color: var(--flora-forest); font-weight: 700; border-left-color: var(--flora-green); }
+
+.actions { border-radius: 10px; background: var(--flora-pale); }
+.paginator { padding: 12px 4px; background: transparent; border: 0; color: var(--flora-muted); }
+.paginator a:link, .paginator a:visited { border-radius: 6px; background: var(--flora-green); }
+.paginator .this-page { padding: 2px 6px; border-radius: 6px; background: var(--flora-forest); color: #fff; }
+
+.object-tools a { border-radius: 8px; font-weight: 600; }
+.object-tools a.addlink { background: var(--flora-green); }
+
+/* ---------- Formulários ---------- */
+fieldset.module h2 { padding: 11px 16px; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
+fieldset.collapsed h2 { background: var(--flora-pale); }
+.form-row { padding: 12px 16px; border-bottom: 1px solid var(--flora-line); }
+.form-row:last-child { border-bottom: 0; }
+.help, .help-tooltip { color: var(--flora-muted); font-size: 12px; }
+.errornote, ul.errorlist { border-radius: 8px; }
+
+.change-form .submit-row {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  padding: 14px 16px;
+  border: 1px solid var(--flora-line);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 -4px 14px rgb(22 61 49 / 8%);
+}
+
+.submit-row a.deletelink { border-radius: 7px; }
+
+ul.messagelist li { border-radius: 10px; margin-bottom: 6px; }
+
+/* ---------- Telas menores ---------- */
+@media (max-width: 767px) {
+  .flora-hero { padding: 16px; }
+  .flora-hero-actions { width: 100%; }
+  .flora-hero-actions .flora-btn { flex: 1 1 auto; justify-content: center; }
+  .flora-kpi-value { font-size: 26px; }
+  #changelist-search #searchbar { min-width: 0; width: 100%; }
+  .change-form .submit-row { position: static; }
+}
+
+/* Correções de especificidade: o admin do Django força a cor de links. */
+#branding h1 a:link,
+#branding h1 a:visited { color: #fff; }
+
+a.flora-btn:link,
+a.flora-btn:visited { color: var(--flora-forest); }
+
+a.flora-btn-primary:link,
+a.flora-btn-primary:visited,
+a.flora-btn-primary:hover { color: #fff; }
+
+.flora-app-card h3 a:link,
+.flora-app-card h3 a:visited { color: var(--flora-forest); }
+
+#result_list td, #result_list th { white-space: nowrap; }
+#result_list td.field-nome_completo, #result_list td.field-email { white-space: normal; }
